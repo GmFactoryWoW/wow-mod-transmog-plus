@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 
@@ -283,31 +284,31 @@ function selectTransmogSlot(InventorySlotId, slotName)
         Transmog.tab = 'items'
         Transmog:LeaveIllusionsView()
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
-        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
     end
 
     if Transmog.tab == 'forms' and InventorySlotId ~= -1 then
         Transmog.tab = 'items'
         Transmog:LeaveFormsView()
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
-        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
     end
 
     if Transmog.tab == 'backpacks' and InventorySlotId ~= -1 then
         Transmog.tab = 'items'
         Transmog:LeaveBackpacksView()
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
-        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
     end
 
     if Transmog.tab == 'sets' and InventorySlotId ~= -1 then
         Transmog.tab = 'items'
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
-        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, false)
-            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
 
         if TransmogSetsFrame then
@@ -445,7 +446,7 @@ function Transmog_RemoveAll()
     end
 
     if not staged then
-        twfprint("Nothing is transmogrified.")
+        twfprint(L["Nothing is transmogrified."])
         return
     end
 
@@ -474,11 +475,11 @@ function Transmog_switchTab(to)
     end
     if to == 'items' then
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
-        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, false)
-            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
 
         if TransmogSetsFrame then
@@ -494,11 +495,11 @@ function Transmog_switchTab(to)
         end
     elseif to == 'sets' then
         Transmog:SetTabLook(TransmogFrameItemsButton, false)
-        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, true)
-            TransmogFrameSetsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Sets"])
         end
 
         -- Hide Items grid and pagination
@@ -516,17 +517,17 @@ function Transmog_switchTab(to)
         end
     elseif to == 'illusions' then
         if not Transmog.serverSupportsIllusions then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Illusions aren't available on this realm yet.")
+            DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Illusions aren't available on this realm yet."])
             Transmog_switchTab('items')
             return
         end
 
         Transmog:SetTabLook(TransmogFrameItemsButton, false)
-        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, false)
-            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetIllusionsTabActive(true)
         TransmogFrameFilters:Hide()
@@ -539,17 +540,17 @@ function Transmog_switchTab(to)
         Transmog:ShowIllusionsView()
     elseif to == 'backpacks' then
         if not Transmog.serverSupportsBackpacks then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Backpacks aren't available on this realm yet.")
+            DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Backpacks aren't available on this realm yet."])
             Transmog_switchTab('items')
             return
         end
 
         Transmog:SetTabLook(TransmogFrameItemsButton, false)
-        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, false)
-            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetBackpacksTabActive(true)
         TransmogFrameFilters:Hide()
@@ -562,17 +563,17 @@ function Transmog_switchTab(to)
         Transmog:ShowBackpacksView()
     elseif to == 'forms' then
         if not Transmog.serverSupportsForms then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Form, totem and demon looks are for druids, shamans and warlocks, on realms that have them.")
+            DEFAULT_CHAT_FRAME:AddMessage(L.FormsUnavailable)
             Transmog_switchTab('items')
             return
         end
 
         Transmog:SetTabLook(TransmogFrameItemsButton, false)
-        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Items')
+        TransmogFrameItemsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Items"])
 
         if TransmogFrameSetsButton then
             Transmog:SetTabLook(TransmogFrameSetsButton, false)
-            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. 'Sets')
+            TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetFormsTabActive(true)
         TransmogFrameFilters:Hide()

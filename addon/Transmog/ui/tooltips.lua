@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 local EquipTransmogTooltip = CreateFrame("Frame", "EquipTransmogTooltip", GameTooltip)
@@ -35,7 +36,7 @@ function AddButtonOnEnterTooltipFashion(frame, itemLink, TransmogText, revert)
         local ex = TransmogFrame_Explode(itemLink, "|")
 
         if not ex[2] or not ex[3] then
-            twferror('bad addButtonOnEnterTooltip itemLink syntax')
+            twferror(L["Invalid item link in the tooltip."])
             twferror(itemLink)
             return false
         end
@@ -47,9 +48,11 @@ function AddButtonOnEnterTooltipFashion(frame, itemLink, TransmogText, revert)
             local tLabel = getglobal(FashionTooltip:GetName() .. "TextLeft2")
             if tLabel and TransmogText then
                 if revert then
-                    tLabel:SetText('|cfff471f5Transmogrified to:\n' .. TransmogText .. '\n|cffffd200Right-Click to revert\n|cffffffff' .. tLabel:GetText())
+                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
+                        .. L["\n|cffffd200Right-Click to revert\n|cffffffff"] .. tLabel:GetText())
                 else
-                    tLabel:SetText('|cfff471f5Transmogrified to:\n' .. TransmogText .. '\n|cffffffff' .. tLabel:GetText())
+                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
+                        .. '\n|cffffffff' .. tLabel:GetText())
                 end
             end
 
@@ -64,9 +67,11 @@ function AddButtonOnEnterTooltipFashion(frame, itemLink, TransmogText, revert)
             local tLabel = getglobal(FashionTooltip:GetName() .. "TextLeft2")
             if tLabel and TransmogText then
                 if revert then
-                    tLabel:SetText('|cfff471f5Transmogrified to:\n' .. TransmogText .. '\n|cffffd200Right-Click to revert\n|cffffffff' .. tLabel:GetText())
+                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
+                        .. L["\n|cffffd200Right-Click to revert\n|cffffffff"] .. tLabel:GetText())
                 else
-                    tLabel:SetText('|cfff471f5Transmogrified to:\n' .. TransmogText .. '\n|cffffffff' .. tLabel:GetText())
+                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
+                        .. '\n|cffffffff' .. tLabel:GetText())
                 end
             end
             FashionTooltip:Show();

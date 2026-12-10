@@ -145,6 +145,21 @@ gossip menu is used as a fallback.
 Addon installation (optional): copy the `addon/Transmog/` folder to your client's
 `Interface/AddOns/` directory.
 
+### Installation en français
+
+1. Installez le module et laissez AzerothCore importer les mises à jour SQL au démarrage.
+   Pour une installation manuelle, importez
+   les fichiers de `data/sql/world/` dans la base world par ordre de nom, en terminant par
+   [la traduction française](data/sql/world/mod_transmog_plus_world_frFR.sql).
+2. Avec un compte MJ, placez votre personnage à l’endroit où vous voulez installer le PNJ et
+   tapez `.npc add 190012`. Parlez au Tisse-dimension pour transmogrifier votre équipement.
+3. Copiez le dossier `addon/Transmog/` dans `Interface/AddOns/` de votre client 3.3.5a et
+   relancez le client. Le client `frFR` sélectionne automatiquement les textes français.
+
+La commande `/transmog` ouvre aussi l’addon à distance si `Transmog.OpenAnywhere = 1`.
+Les titres du catalogue d’ensembles sont traduits. Les noms d’objets chargés en jeu et des
+apparences fournies par des packs tiers dépendent des traductions du client ou des packs.
+
 ## Migrating from mod-transmog
 
 mod-transmog-plus replaces [azerothcore/mod-transmog](https://github.com/azerothcore/mod-transmog).

@@ -1,8 +1,9 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Key Bindings > Transmog > Open/close Transmog (Bindings.xml).
-BINDING_HEADER_TRANSMOG = "Transmog"
-BINDING_NAME_TRANSMOG_TOGGLE = "Open/close Transmog"
+BINDING_HEADER_TRANSMOG = L["Transmog"]
+BINDING_NAME_TRANSMOG_TOGGLE = L["Open/close Transmog"]
 
 -- Opens the transmog window anywhere (if the realm allows it), or closes it.
 function Transmog_Toggle()
@@ -36,10 +37,10 @@ SlashCmdList["TRANSMOGDEBUG"] = function(cmd)
     if cmd then
         if Transmog.debug then
             Transmog.debug = false
-            twfprint("Transmog debug off")
+            twfprint(L["Transmog debug off"])
         else
             Transmog.debug = true
-            twfprint("Transmog debug on")
+            twfprint(L["Transmog debug on"])
         end
     end
 end

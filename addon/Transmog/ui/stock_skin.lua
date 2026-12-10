@@ -5,6 +5,7 @@
 -- Loaded last: it needs TransmogFrame, and it runs after the DragonUI skin.
 
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 local ART = "Interface\\AddOns\\Transmog\\assets\\"
 local TOOLTIP_BG = "Interface\\Tooltips\\UI-Tooltip-Background"
@@ -156,7 +157,7 @@ function Transmog:StyleToast(toast)
     label:SetWidth(200)
     label:SetHeight(12)
     label:SetPoint("TOP", plate, "TOP", 7, -23)
-    label:SetText("Appearance Collected")
+    label:SetText(L["Appearance Collected"])
 
     local itemName = getglobal(name .. "ItemName")
     itemName:SetFontObject(GameFontHighlight)

@@ -1,25 +1,26 @@
 #ifndef DEF_TRANSMOG_H
 #define DEF_TRANSMOG_H
 
-#include "Player.h"
-#include "ItemTemplate.h"
 #include "Config.h"
-#include "ScriptMgr.h"
-#include "ObjectGuid.h"
-#include "UpdateFields.h"
-#include "ObjectMgr.h"
-#include "Item.h"
-#include "WorldSession.h"
 #include "DatabaseEnv.h"
 #include "GameEventMgr.h"
+#include "Item.h"
+#include "ItemTemplate.h"
+#include "ObjectGuid.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "ScriptMgr.h"
+#include "UpdateFields.h"
+#include "WorldSession.h"
 #include <array>
+#include <mutex>
 #include <set>
+#include <shared_mutex>
+#include <sstream>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-#include <sstream>
-#include <shared_mutex>
-#include <mutex>
 
 // Reserved entry used to hide an armor-slot appearance without an item template.
 constexpr uint32 HIDDEN_ITEM_ID = 999999;
@@ -80,7 +81,10 @@ enum TransmogString : uint32
     LANG_TRANSMOG_FORMS_UNLOCKED,
     LANG_TRANSMOG_TOTEMS_UNLOCKED,
     LANG_TRANSMOG_DEMONS_UNLOCKED,
-    LANG_TRANSMOG_FORM_LOOK_UNLOCKED
+    LANG_TRANSMOG_FORM_LOOK_UNLOCKED,
+    LANG_TRANSMOG_OPEN_ANYWHERE_HINT,
+    LANG_TRANSMOG_FIRST_BACKPACK_NAME = 29,
+    LANG_TRANSMOG_LAST_BACKPACK_NAME = 36
 };
 
 inline std::string const& Tstr(WorldSession* session, uint32 id)
@@ -94,6 +98,7 @@ public:
     static Transmog* instance();
 
     void LoadConfig();
+    std::string GetUnlockMessage(WorldSession* session, TransmogString id) const;
 
     bool Enable;
     uint32 PriceCopper;
@@ -146,6 +151,8 @@ public:
     uint32 BackpackMailSender;
     std::string BackpackMailSubject;
     std::string BackpackMailBody;
+    std::string BackpackMailSubjectFr;
+    std::string BackpackMailBodyFr;
 
     struct BackpackEntry
     {
@@ -155,6 +162,8 @@ public:
         uint8 unlockPhase = 0; // individual progression phase that unlocks it; 0 = not by phase
         uint32 unlockItem = 0; // item that unlocks it on use; 0 = none
         std::string model;     // client model path, for the addon's preview
+
+        std::string_view GetName(LocaleConstant locale) const;
     };
     // Loaded at startup, read-only afterwards.
     std::vector<BackpackEntry> backpacks;
@@ -314,7 +323,7 @@ public:
     void SetSelectedSlot(ObjectGuid guid, uint8 slot);
     void ClearSelection(ObjectGuid guid);
 
-    static std::string GetSlotName(uint8 slot);
+    static std::string GetSlotName(uint8 slot, LocaleConstant locale = DEFAULT_LOCALE);
     static std::string GetSlotIcon(uint8 slot, uint32 width, uint32 height, int x, int y);
     static std::string GetItemIcon(uint32 entry, uint32 width, uint32 height, int x, int y);
     static std::string GetItemLink(uint32 entry, WorldSession* session);

@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 local currencyTextLayoutConfigured = false
 
@@ -52,10 +53,10 @@ function Transmog:calculateCost(to)
     if transmogs == 0 then
         if resets > 0 then
             TransmogFrameApplyButton:Enable()
-            TransmogFrameApplyButton:SetText("Apply Reset")
+            TransmogFrameApplyButton:SetText(L["Apply Reset"])
         else
             TransmogFrameApplyButton:Disable()
-            TransmogFrameApplyButton:SetText("Change any Items")
+            TransmogFrameApplyButton:SetText(L["Change any Items"])
         end
 
 		TransmogFrameCurrencyText:SetText("")
@@ -92,10 +93,10 @@ function Transmog:updateCost(cost, canPurchase)
 
     if canPurchase == 1 then
         TransmogFrameApplyButton:Enable()
-        TransmogFrameApplyButton:SetText("Apply Transmog")
+        TransmogFrameApplyButton:SetText(L["Apply Transmog"])
     else
         TransmogFrameApplyButton:Disable()
-        TransmogFrameApplyButton:SetText("Not enough money")
+        TransmogFrameApplyButton:SetText(L["Not enough money"])
     end
 
     if cost > 0 then
@@ -131,75 +132,59 @@ function Transmog:ItemClassStrToNum(itemClassStr)
 	local itemClass = -1
 
 	if itemClassStr then
-		if itemClassStr == "Weapon" or itemClassStr == "Arma" then
+		if itemClassStr == "Weapon" or itemClassStr == "Arma" or itemClassStr == L["Weapon"] then
 			itemClass = 2
-		elseif itemClassStr == "Armor" or itemClassStr == "Armadura" then
+		elseif itemClassStr == "Armor" or itemClassStr == "Armadura" or itemClassStr == L["Armor"] then
 			itemClass = 4
 		end
 	end
 
 	if itemClass == -1 then
-		twferror("Invalid item class " .. itemClassStr)
+		twferror(L["Invalid item class "] .. tostring(itemClassStr))
 	end
 
 	return itemClass
 end
 
+local subclassByName = {}
+for _, alias in ipairs({
+    { "One-Handed Axes", "Hachas de una mano", 0 },
+    { "Two-Handed Axes", "Hachas de dos manos", 1 },
+    { "Bows", "Arcos", 2 },
+    { "Guns", "Armas de fuego", 3 },
+    { "One-Handed Maces", "Mazas de una mano", 4 },
+    { "Two-Handed Maces", "Mazas de dos manos", 5 },
+    { "Polearms", "Armas de asta", 6 },
+    { "One-Handed Swords", "Espadas de una mano", 7 },
+    { "Two-Handed Swords", "Espadas de dos manos", 8 },
+    { "Staves", "Bastones", 10 },
+    { "Fist Weapons", "Armas de puño", 13 },
+    { "Daggers", "Dagas", 15 },
+    { "Thrown", "Arrojadizas", 16 },
+    { "Crossbows", "Ballestas", 18 },
+    { "Wands", "Varitas", 19 },
+    { "Fishing Poles", "Cañas de pescar", 20 },
+    { "Cloth", "Tela", 1 },
+    { "Leather", "Cuero", 2 },
+    { "Mail", "Malla", 3 },
+    { "Plate", "Placas", 4 },
+    { "Shields", "Escudos", 6 },
+    { "Miscellaneous", "Misceláneo", 0 },
+}) do
+    local english, spanish, id = unpack(alias)
+    subclassByName[english] = id
+    subclassByName[spanish] = id
+    subclassByName[L[english]] = id
+end
+
 -- Converts an item subclass string to its numeric ID, including localized names.
 function Transmog:ItemSubclassStrToNum(itemSubclassStr)
-	local itemSubclass = -1
+    local name = string.gsub(itemSubclassStr or "", "'", "’")
+    local subclass = subclassByName[name]
+    if subclass then
+        return subclass
+    end
 
-	if itemSubclassStr then
-		if itemSubclassStr == "One-Handed Axes" or itemSubclassStr == "Hachas de una mano" then
-			itemSubclass = 0
-		elseif itemSubclassStr == "Two-Handed Axes" or itemSubclassStr == "Hachas de dos manos" then
-			itemSubclass = 1
-		elseif itemSubclassStr == "Bows" or itemSubclassStr == "Arcos" then
-			itemSubclass = 2
-		elseif itemSubclassStr == "Guns" or itemSubclassStr == "Armas de fuego" then
-			itemSubclass = 3
-		elseif itemSubclassStr == "One-Handed Maces" or itemSubclassStr == "Mazas de una mano" then
-			itemSubclass = 4
-		elseif itemSubclassStr == "Two-Handed Maces" or itemSubclassStr == "Mazas de dos manos" then
-			itemSubclass = 5
-		elseif itemSubclassStr == "Polearms" or itemSubclassStr == "Armas de asta" then
-			itemSubclass = 6
-		elseif itemSubclassStr == "One-Handed Swords" or itemSubclassStr == "Espadas de una mano" then
-			itemSubclass = 7
-		elseif itemSubclassStr == "Two-Handed Swords" or itemSubclassStr == "Espadas de dos manos" then
-			itemSubclass = 8
-		elseif itemSubclassStr == "Staves" or itemSubclassStr == "Bastones" then
-			itemSubclass = 10
-		elseif itemSubclassStr == "Fist Weapons" or itemSubclassStr == "Armas de puño" then
-			itemSubclass = 13
-		elseif itemSubclassStr == "Daggers" or itemSubclassStr == "Dagas" then
-			itemSubclass = 15
-		elseif itemSubclassStr == "Thrown" or itemSubclassStr == "Arrojadizas" then
-			itemSubclass = 16
-		elseif itemSubclassStr == "Crossbows" or itemSubclassStr == "Ballestas" then
-			itemSubclass = 18
-		elseif itemSubclassStr == "Wands" or itemSubclassStr == "Varitas" then
-			itemSubclass = 19
-		elseif itemSubclassStr == "Fishing Poles" or itemSubclassStr == "Cañas de pescar" then
-			itemSubclass = 20
-		elseif itemSubclassStr == "Cloth" or itemSubclassStr == "Tela" then
-			itemSubclass = 1
-		elseif itemSubclassStr == "Leather" or itemSubclassStr == "Cuero" then
-			itemSubclass = 2
-		elseif itemSubclassStr == "Mail" or itemSubclassStr == "Malla" then
-			itemSubclass = 3
-		elseif itemSubclassStr == "Plate" or itemSubclassStr == "Placas" then
-			itemSubclass = 4
-		elseif itemSubclassStr == "Shields" or itemSubclassStr == "Escudos" then
-			itemSubclass = 6
-		elseif itemSubclassStr == "Miscellaneous" or itemSubclassStr == "Misceláneo" then
-			itemSubclass = 0
-		end
-	end
-
-	if itemSubclass == -1 then
-		twferror("Invalid item subclass " .. itemSubclassStr)
-	end
-
-	return itemSubclass
+    twferror(L["Invalid item subclass "] .. name)
+    return -1
 end

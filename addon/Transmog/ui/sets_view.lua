@@ -1,9 +1,15 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 if not Transmog then Transmog = {} _G.Transmog = Transmog end
 
 local MAX_VISIBLE_SETS = 7
 local MAX_PIECES_PER_SET = 10
 local SET_BUTTON_HEIGHT = 48
+local setNames = Transmog.SetNames or {}
+
+local function displayName(set)
+    return setNames[set.name] or set.name or ""
+end
 
 local CLASS_ARMOR_SUBCLASS = {
     ["WARRIOR"] = 4,
@@ -28,19 +34,19 @@ local SUBCLASS_STR_TO_NUM = {
 }
 
 local SLOT_LABELS = {
-    [1] = "Head",
-    [3] = "Shoulder",
-    [4] = "Shirt",
-    [5] = "Chest",
-    [6] = "Waist",
-    [7] = "Legs",
-    [8] = "Feet",
-    [9] = "Wrist",
-    [10] = "Hands",
-    [15] = "Back",
-    [16] = "Main Hand",
-    [17] = "Off Hand",
-    [18] = "Ranged"
+    [1] = L["Head"],
+    [3] = L["Shoulder"],
+    [4] = L["Shirt"],
+    [5] = L["Chest"],
+    [6] = L["Waist"],
+    [7] = L["Legs"],
+    [8] = L["Feet"],
+    [9] = L["Wrist"],
+    [10] = L["Hands"],
+    [15] = L["Back"],
+    [16] = L["Main Hand"],
+    [17] = L["Off Hand"],
+    [18] = L["Ranged"]
 }
 
 -- Checks if an item is collected in the player's transmog appearance collection.
@@ -286,12 +292,15 @@ function Transmog:ApplySetToSlots(set)
     if appliedCount > 0 then
         PlaySound("igSpellBookOpen")
         if skippedCount > 0 then
-            DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[Transmog]|r Staged " .. appliedCount .. " pieces of |cffa335ee[" .. set.name .. "]|r (" .. skippedCount .. " uncollected or incompatible pieces skipped). Click Apply to transmog!")
+            local message = L.SetPartiallyStaged
+            DEFAULT_CHAT_FRAME:AddMessage(message:format(appliedCount, displayName(set), skippedCount))
         else
-            DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[Transmog]|r Staged all " .. appliedCount .. " pieces of |cffa335ee[" .. set.name .. "]|r! Click Apply to commit.")
+            local message = L.SetFullyStaged
+            DEFAULT_CHAT_FRAME:AddMessage(message:format(appliedCount, displayName(set)))
         end
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r No applicable collected appearances found for your equipped gear from [" .. set.name .. "].")
+        local message = L.NoCompatibleSetPieces
+        DEFAULT_CHAT_FRAME:AddMessage(message:format(displayName(set)))
     end
 end
 
@@ -307,7 +316,7 @@ function Transmog:SaveSetAsOutfit(set)
         outfit[p.slot] = p.id
     end
 
-    local outfitName = Transmog:CleanOutfitName(set.name)
+    local outfitName = Transmog:CleanOutfitName(displayName(set))
     transmogOutfits[outfitName] = outfit
     Transmog:PushOutfit(outfitName)
 
@@ -315,24 +324,26 @@ function Transmog:SaveSetAsOutfit(set)
     Transmog.currentOutfit = outfitName
     Transmog:EnableOutfitSaveButton()
     PlaySound("igMainMenuOptionCheckBoxOn")
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[Transmog]|r Saved |cffa335ee[" .. outfitName .. "]|r to your Outfits dropdown!")
+    local message = L["|cff00ff00[Transmog]|r Saved |cffa335ee[%s]|r to your Outfits dropdown!"]
+    DEFAULT_CHAT_FRAME:AddMessage(message:format(outfitName))
 end
 
 -- Class dropdown menu initializer.
 local function SetClassDropDown_Initialize()
+    local className, classKey = UnitClass("player")
     local classes = {
-        { text = "My Class (" .. (UnitClass("player") or "Player") .. ")", value = string.upper(select(2, UnitClass("player")) or "WARRIOR") },
-        { text = "All Classes", value = "ALL" },
-        { text = "Death Knight", value = "DEATHKNIGHT" },
-        { text = "Druid", value = "DRUID" },
-        { text = "Hunter", value = "HUNTER" },
-        { text = "Mage", value = "MAGE" },
-        { text = "Paladin", value = "PALADIN" },
-        { text = "Priest", value = "PRIEST" },
-        { text = "Rogue", value = "ROGUE" },
-        { text = "Shaman", value = "SHAMAN" },
-        { text = "Warlock", value = "WARLOCK" },
-        { text = "Warrior", value = "WARRIOR" },
+        { text = L["My Class (%s)"]:format(className or L["Player"]), value = string.upper(classKey or "WARRIOR") },
+        { text = L["All Classes"], value = "ALL" },
+        { text = L["Death Knight"], value = "DEATHKNIGHT" },
+        { text = L["Druid"], value = "DRUID" },
+        { text = L["Hunter"], value = "HUNTER" },
+        { text = L["Mage"], value = "MAGE" },
+        { text = L["Paladin"], value = "PALADIN" },
+        { text = L["Priest"], value = "PRIEST" },
+        { text = L["Rogue"], value = "ROGUE" },
+        { text = L["Shaman"], value = "SHAMAN" },
+        { text = L["Warlock"], value = "WARLOCK" },
+        { text = L["Warrior"], value = "WARRIOR" },
     }
 
     for _, c in ipairs(classes) do
@@ -352,11 +363,11 @@ end
 -- Category dropdown menu initializer.
 local function SetCategoryDropDown_Initialize()
     local categories = {
-        { text = "All Categories", value = "ALL" },
-        { text = "Classic (T0 - T3, AQ, ZG)", value = "CLASSIC" },
-        { text = "Burning Crusade (D3, T4 - T6)", value = "TBC" },
-        { text = "Wrath of the Lich King (T7 - T10)", value = "WOTLK" },
-        { text = "PvP (Arena & Honor Sets)", value = "PVP" },
+        { text = L["All Categories"], value = "ALL" },
+        { text = L["Classic (T0 - T3, AQ, ZG)"], value = "CLASSIC" },
+        { text = L["Burning Crusade (D3, T4 - T6)"], value = "TBC" },
+        { text = L["Wrath of the Lich King (T7 - T10)"], value = "WOTLK" },
+        { text = L["PvP (Arena & Honor Sets)"], value = "PVP" },
     }
 
     for _, cat in ipairs(categories) do
@@ -397,14 +408,14 @@ function Transmog:InitSetsView()
     classDD:SetPoint("TOPLEFT", frame, "TOPLEFT", -15, -5)
     UIDropDownMenu_SetWidth(classDD, 120)
     UIDropDownMenu_Initialize(classDD, SetClassDropDown_Initialize)
-    UIDropDownMenu_SetText(classDD, "My Class (" .. (UnitClass("player") or "") .. ")")
+    UIDropDownMenu_SetText(classDD, L["My Class (%s)"]:format(UnitClass("player") or L["Player"]))
 
     -- Category filter dropdown
     local catDD = CreateFrame("Frame", "TransmogSetCategoryDropDown", frame, "UIDropDownMenuTemplate")
     catDD:SetPoint("LEFT", classDD, "RIGHT", -20, 0)
     UIDropDownMenu_SetWidth(catDD, 140)
     UIDropDownMenu_Initialize(catDD, SetCategoryDropDown_Initialize)
-    UIDropDownMenu_SetText(catDD, "All Categories")
+    UIDropDownMenu_SetText(catDD, L["All Categories"])
 
     self.setsFrame = frame
     self.classDropDown = classDD
@@ -526,7 +537,7 @@ function Transmog:InitSetsView()
     local emptyText = listContainer:CreateFontString("TransmogSetEmptyText", "OVERLAY", "GameFontDisableSmall")
     emptyText:SetPoint("CENTER", listContainer, "CENTER", 0, 0)
     emptyText:SetWidth(180)
-    emptyText:SetText("No sets match the current filter.")
+    emptyText:SetText(L["No sets match the current filter."])
     emptyText:Hide()
     self.emptyText = emptyText
     _G["TransmogSetEmptyText"] = emptyText
@@ -627,9 +638,9 @@ function Transmog:InitSetsView()
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetHyperlink("item:" .. self.itemID .. ":0:0:0")
                 if self.isCollected then
-                    GameTooltip:AddLine("|cff00ff00Collected|r")
+                    GameTooltip:AddLine(L["|cff00ff00Collected|r"])
                 else
-                    GameTooltip:AddLine("|cffff4444Not Collected|r")
+                    GameTooltip:AddLine(L["|cffff4444Not Collected|r"])
                 end
                 GameTooltip:Show()
             end
@@ -737,8 +748,8 @@ function Transmog:RenderSetList()
             if idx <= total then
                 local set = self.filteredSets[idx]
                 btn.setData = set
-                btn.nameText:SetText(set.name or "")
-                btn.subText:SetText((set.tier or "") .. " - " .. (set.expansion or ""))
+                btn.nameText:SetText(displayName(set))
+                btn.subText:SetText(L[set.tier or ""] .. " - " .. L[set.expansion or ""])
 
                 local collected, count = self:GetSetCollectedCount(set)
                 if collected == count and count > 0 then
@@ -788,30 +799,30 @@ function Transmog:SelectSet(set)
     self:RenderSetList()
 
     if self.detailTitle then
-        self.detailTitle:SetText(set.name or "")
+        self.detailTitle:SetText(displayName(set))
     end
 
     if self.detailSubtitle then
         local subInfo = ""
         if set.class and set.class ~= "ALL" then
-            subInfo = set.class
+            subInfo = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[set.class] or set.class
         end
         if set.subtitle and set.subtitle ~= "" and set.subtitle ~= set.class then
             if subInfo ~= "" then
-                subInfo = subInfo .. " - " .. set.subtitle
+                subInfo = subInfo .. " - " .. L[set.subtitle]
             else
-                subInfo = set.subtitle
+                subInfo = L[set.subtitle]
             end
         end
         if set.tier and set.tier ~= "" then
             if subInfo ~= "" then
-                subInfo = subInfo .. " - " .. set.tier
+                subInfo = subInfo .. " - " .. L[set.tier]
             else
-                subInfo = set.tier
+                subInfo = L[set.tier]
             end
         end
         if set.expansion and set.expansion ~= "" then
-            subInfo = subInfo .. " (" .. set.expansion .. ")"
+            subInfo = subInfo .. " (" .. L[set.expansion] .. ")"
         end
         self.detailSubtitle:SetText(subInfo)
     end
@@ -819,13 +830,9 @@ function Transmog:SelectSet(set)
     local collected, total = self:GetSetCollectedCount(set)
     local pct = total > 0 and math.floor((collected / total) * 100) or 0
     if self.detailProgress then
-        if collected == total and total > 0 then
-            self.detailProgress:SetText("|cff00ff00Collected: " .. collected .. " of " .. total .. " pieces (100% Complete!)|r")
-        elseif collected > 0 then
-            self.detailProgress:SetText("|cffffff00Collected: " .. collected .. " of " .. total .. " pieces (" .. pct .. "%)|r")
-        else
-            self.detailProgress:SetText("|cff888888Collected: 0 of " .. total .. " pieces (0%)|r")
-        end
+        local color = pct == 100 and "|cff00ff00" or collected > 0 and "|cffffff00" or "|cff888888"
+        local progress = L["Collected: %d of %d pieces (%d%%)"]:format(collected, total, pct)
+        self.detailProgress:SetText(color .. progress .. "|r")
     end
 
     -- Populate piece rows
@@ -840,7 +847,7 @@ function Transmog:SelectSet(set)
                 local itemName, _, quality, _, _, _, _, _, _, tex = GetItemInfo(piece.id)
 
                 if not itemName then
-                    itemName = piece.name or ("Item " .. piece.id)
+                    itemName = piece.name or (L["Item "] .. piece.id)
                 end
                 if not quality then
                     quality = piece.quality or 1
@@ -919,6 +926,6 @@ function Transmog:ShowSetsView()
         self:UpdateSetList(false)
     end)
     if not ok then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[Transmog Sets Error]|r " .. tostring(err))
+        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff0000[Transmog Sets Error]|r "] .. tostring(err))
     end
 end

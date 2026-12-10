@@ -1,9 +1,10 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Illusions: collected weapon enchant visuals, shown on the main hand (16) or off hand (17).
 -- Slots are 1-based like the rest of the addon; the server gets slot - 1.
 
-local NO_TRANSMOGS_TEXT = "You have yet to uncover any kind of appearance for this item. \nAppearances unlock when you loot, buy, craft or equip an item."
+local NO_TRANSMOGS_TEXT = L.NoAppearances
 
 local weaponEquipLocs = {
     INVTYPE_WEAPON = true,
@@ -66,7 +67,8 @@ function Transmog:SetIllusionsTabActive(active)
         return
     end
     self:SetTabLook(TransmogFrameIllusionsButton, active)
-    TransmogFrameIllusionsButtonText:SetText((active and HIGHLIGHT_FONT_COLOR_CODE or NORMAL_FONT_COLOR_CODE) .. 'Illusions')
+    local color = active and HIGHLIGHT_FONT_COLOR_CODE or NORMAL_FONT_COLOR_CODE
+    TransmogFrameIllusionsButtonText:SetText(color .. L["Illusions"])
 end
 
 -- The Illusions tab only shows while a weapon that can take an illusion is selected; the tabs
@@ -149,21 +151,21 @@ function Transmog:RenderIllusions()
     TransmogFrameNoTransmogs:Hide()
 
     local slot = self.currentTransmogSlot
-    TransmogFrameCollectedCollectedStatus:SetText("Illusions: " .. table.getn(self.illusionIds))
+    TransmogFrameCollectedCollectedStatus:SetText(L["Illusions: "] .. table.getn(self.illusionIds))
 
     if not slot or not self:IsIllusionSlot(slot) or not self:CanSlotHaveIllusion(slot) then
         self:hidePagination()
-        TransmogFrameNoTransmogs:SetText("Select your main hand or off hand weapon to choose its illusion.\nIllusions unlock when you enchant a weapon.")
+        TransmogFrameNoTransmogs:SetText(L.ChooseIllusion)
         TransmogFrameNoTransmogs:Show()
         return
     end
 
     local entries = {
-        { id = 0, name = "No illusion", hint = "Show the weapon's own enchant." },
-        { id = self.HIDDEN_ILLUSION_ID, name = "Hide enchant", hint = "Show no enchant glow at all." },
+        { id = 0, name = L["No illusion"], hint = L["Show the weapon's own enchant."] },
+        { id = self.HIDDEN_ILLUSION_ID, name = L["Hide enchant"], hint = L["Show no enchant glow at all."] },
     }
     for _, id in ipairs(self.illusionIds) do
-        table.insert(entries, { id = id, name = self.illusionNames[id] or ("Illusion #" .. id) })
+        table.insert(entries, { id = id, name = self.illusionNames[id] or (L["Illusion #"] .. id) })
     end
 
     local total = table.getn(entries)
@@ -214,7 +216,7 @@ function Transmog:RenderIllusions()
         end
     end
 
-    TransmogFramePageText:SetText("Page " .. self.currentPage .. "/" .. self.totalPages)
+    TransmogFramePageText:SetText(L["Page "] .. self.currentPage .. "/" .. self.totalPages)
     if self.currentPage == 1 then
         TransmogFrameLeftArrow:Disable()
     else
@@ -283,7 +285,7 @@ function Transmog:ApplyIllusionResult(success, serverSlot, enchant)
             self:addTransmogAnim(slot)
         end
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Failed to apply the illusion (not collected, not a weapon, or not enough money).")
+        DEFAULT_CHAT_FRAME:AddMessage(L.IllusionFailed)
         for s, value in pairs(self.illusionStatusFromServer) do
             self.illusionStatusToServer[s] = value
         end

@@ -6,4 +6,4 @@
 -- (buildthehomelab/wow-mod-retail-warlock-pets). Without one, warlocks get no Demons tab.
 DELETE FROM `module_string` WHERE `module` = 'mod-transmog-plus' AND `id` = 26;
 INSERT INTO `module_string` (`module`, `id`, `string`) VALUES
-('mod-transmog-plus', 26, 'new demon looks unlocked. Pick them in the Demons tab of the Transmogrify window (/transmog).');
+('mod-transmog-plus', 26, 'new demon looks unlocked. Find them in the Demons tab.');

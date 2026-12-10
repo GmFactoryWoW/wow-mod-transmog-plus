@@ -6,4 +6,4 @@
 -- Totems tab.
 DELETE FROM `module_string` WHERE `module` = 'mod-transmog-plus' AND `id` = 25;
 INSERT INTO `module_string` (`module`, `id`, `string`) VALUES
-('mod-transmog-plus', 25, 'new totem looks unlocked. Pick them in the Totems tab of the Transmogrify window (/transmog).');
+('mod-transmog-plus', 25, 'new totem looks unlocked. Find them in the Totems tab.');

@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 
@@ -65,7 +66,7 @@ Transmog:SetScript("OnEvent", function()
 				if TransmogFrame_Find(message, "Portable", 1, true) then
 					-- Server allowed /transmog to open the UI away from an NPC.
 					if Transmog.delayedLoad:IsVisible() then
-						twfprint("Transmog is still loading, try again in a few seconds.")
+						twfprint(L["Transmog is still loading, try again in a few seconds."])
 					else
 						TransmogFrame:Show()
 					end

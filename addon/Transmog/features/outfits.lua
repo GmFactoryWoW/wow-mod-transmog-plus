@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 
 -- Populates the outfits dropdown menu with all saved outfits.
@@ -36,7 +37,7 @@ function OutfitsDropDown_Initialize()
         local _, _, _, color = GetItemQualityColor(2)
 
         local newOutfit = {}
-        newOutfit.text = color .. "+ New Outfit"
+        newOutfit.text = color .. L["+ New Outfit"]
         newOutfit.value = 1
         newOutfit.arg1 = 1
         newOutfit.checked = false
@@ -213,7 +214,7 @@ function Transmog:OnOutfitsEnd()
             -- cleaned name collides with a different one already on the account.
             local name = self:CleanOutfitName(oldName)
             if name == "" then
-                name = "Outfit"
+                name = L["Outfit"]
             end
             local base, n = name, 2
             while serverOutfits[name] and self:EncodeOutfit(serverOutfits[name]) ~= self:EncodeOutfit(data) do
@@ -235,12 +236,13 @@ end
 
 -- The server refused an outfit (the account is at its outfit limit): drop it from the mirror.
 function Transmog:OnOutfitRejected(name)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Outfit '" .. name .. "' was not saved: your account has too many outfits. Delete one and save it again.")
+    local message = L.OutfitLimitReached
+    DEFAULT_CHAT_FRAME:AddMessage(message:format(name))
     if transmogOutfits[name] then
         transmogOutfits[name] = nil
         if self.currentOutfit == name then
             self.currentOutfit = nil
-            UIDropDownMenu_SetText(TransmogFrameOutfits, "Outfits")
+            UIDropDownMenu_SetText(TransmogFrameOutfits, L["Outfits"])
         end
         UIDropDownMenu_Initialize(TransmogFrameOutfits, OutfitsDropDown_Initialize)
     end
@@ -297,16 +299,17 @@ function Transmog_deleteOutfit()
     Transmog.currentOutfit = nil
     TransmogFrameSaveOutfit:Disable()
     TransmogFrameDeleteOutfit:Disable()
-    UIDropDownMenu_SetText(TransmogFrameOutfits, "Outfits")
+    UIDropDownMenu_SetText(TransmogFrameOutfits, L["Outfits"])
     UIDropDownMenu_Initialize(TransmogFrameOutfits, OutfitsDropDown_Initialize)
     Transmog_revert()
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[Transmog]|r Outfit '" .. outfitName .. "' deleted.")
+    local message = L["|cff00ff00[Transmog]|r Outfit '%s' deleted."]
+    DEFAULT_CHAT_FRAME:AddMessage(message:format(outfitName))
 end
 
 StaticPopupDialogs["TRANSMOG_NEW_OUTFIT"] = {
-    text = "Enter Outfit Name:",
-    button1 = "Save",
-    button2 = "Cancel",
+    text = L["Enter Outfit Name:"],
+    button1 = L["Save"],
+    button2 = L["Cancel"],
     hasEditBox = 1,
     OnAccept = function()
         local outfitName = Transmog:CleanOutfitName(getglobal(this:GetParent():GetName() .. "EditBox"):GetText())
@@ -333,8 +336,8 @@ StaticPopupDialogs["TRANSMOG_NEW_OUTFIT"] = {
 };
 
 StaticPopupDialogs["TRANSMOG_OUTFIT_EXISTS"] = {
-    text = "Outfit Name already exists.",
-    button1 = "Okay",
+    text = L["Outfit Name already exists."],
+    button1 = L["Okay"],
     timeout = 0,
     exclusive = 1,
     whileDead = 1,
@@ -342,8 +345,8 @@ StaticPopupDialogs["TRANSMOG_OUTFIT_EXISTS"] = {
 };
 
 StaticPopupDialogs["TRANSMOG_OUTFIT_EMPTY_NAME"] = {
-    text = "Outfit Name not valid.",
-    button1 = "Okay",
+    text = L["Outfit Name not valid."],
+    button1 = L["Okay"],
     timeout = 0,
     exclusive = 1,
     whileDead = 1,
@@ -351,7 +354,7 @@ StaticPopupDialogs["TRANSMOG_OUTFIT_EMPTY_NAME"] = {
 };
 
 StaticPopupDialogs["CONFIRM_DELETE_OUTFIT"] = {
-    text = "Delete Outfit ?",
+    text = L["Delete Outfit ?"],
     button1 = YES,
     button2 = NO,
     OnAccept = function()

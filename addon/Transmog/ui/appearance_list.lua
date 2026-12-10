@@ -1,10 +1,11 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 
 -- Updates the collection progress bar with collected count.
 function Transmog:setProgressBar(collected, possible)
-	TransmogFrameCollectedCollectedStatus:SetText("Collected: " .. collected)
+	TransmogFrameCollectedCollectedStatus:SetText(L["Collected: "] .. collected)
 
 	local fillBarWidth = 0;
     TransmogFrameCollectedFillBar:SetPoint("TOPRIGHT", TransmogFrameCollected, "TOPLEFT", fillBarWidth, 0);
@@ -129,7 +130,7 @@ function Transmog:prepareAvailableTransmogs(slot, itemClass)
             ['id'] = itemID,
             ['reset'] = itemID == eqItemID,
             ['uncached'] = not name,
-            ['name'] = name or ("Item #" .. itemID),
+            ['name'] = name or (L["Item #"] .. itemID),
             ['link'] = link,
             ['quality'] = quality or 1,
             ['t1'] = class,
@@ -395,7 +396,8 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
     local missing = self.showMissing and self.missingLooks
     if missing and not missing.loading and not missing.unsupported then
         local count = table.getn(missing.ids)
-        TransmogFrameCollectedCollectedStatus:SetText("Missing: " .. (count < missing.total and (count .. " of " .. missing.total) or count))
+        local displayedCount = count < missing.total and (count .. L[" of "] .. missing.total) or count
+        TransmogFrameCollectedCollectedStatus:SetText(L["Missing: "] .. displayedCount)
     end
     if emptyText then
         TransmogFrameNoTransmogs:SetText(emptyText)
@@ -471,7 +473,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
 
     self.totalPages = math.max(1, self:ceil(table.getn(shown) / self.ipp))
 
-    TransmogFramePageText:SetText("Page " .. self.currentPage .. "/" .. self.totalPages)
+    TransmogFramePageText:SetText(L["Page "] .. self.currentPage .. "/" .. self.totalPages)
 
     if self.currentPage == 1 then
         TransmogFrameLeftArrow:Disable()
@@ -507,7 +509,7 @@ local function sourceLine(itemID, collected)
     local name, _, quality = GetItemInfo(itemID)
     if not name then
         Transmog:cacheItem(itemID)
-        name = "Item #" .. itemID
+        name = L["Item #"] .. itemID
         quality = 1
     end
     if collected then
@@ -527,7 +529,7 @@ function Transmog:ShowLookTooltip(owner, item)
         if typeText then
             FashionTooltip:AddLine(typeText, 1, 1, 1)
         end
-        FashionTooltip:AddLine("Sources:", 1, 0.82, 0)
+        FashionTooltip:AddLine(L["Sources:"], 1, 0.82, 0)
         local sources = self.sourcesByItem[item.id]
         -- An empty answer (item unknown to the server's look index) keeps the collected list.
         if sources and not sources.loading and table.getn(sources.list) > 0 then
@@ -539,15 +541,15 @@ function Transmog:ShowLookTooltip(owner, item)
                 FashionTooltip:AddLine(sourceLine(id, not item.missing))
             end
             if sources and sources.loading then
-                FashionTooltip:AddLine("|cff808080Loading all sources...|r")
+                FashionTooltip:AddLine(L["|cff808080Loading all sources...|r"])
             end
         end
         if item.reset then
-            FashionTooltip:AddLine("Your equipped item's own look", 0.5, 0.5, 0.5)
+            FashionTooltip:AddLine(L["Your equipped item's own look"], 0.5, 0.5, 0.5)
         end
         if item.missing then
-            FashionTooltip:AddLine("Not collected", 1, 0.27, 0.27)
-            FashionTooltip:AddLine("Click to preview, Shift-click to link", 0.5, 0.5, 0.5)
+            FashionTooltip:AddLine(L["Not collected"], 1, 0.27, 0.27)
+            FashionTooltip:AddLine(L["Click to preview, Shift-click to link"], 0.5, 0.5, 0.5)
         end
     end
 

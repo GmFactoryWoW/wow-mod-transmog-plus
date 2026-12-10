@@ -10,4 +10,4 @@ CREATE TABLE IF NOT EXISTS `mod_transmog_plus_form_spells` (
 
 DELETE FROM `module_string` WHERE `module` = 'mod-transmog-plus' AND `id` = 27;
 INSERT INTO `module_string` (`module`, `id`, `string`) VALUES
-('mod-transmog-plus', 27, 'look unlocked. Pick it in the Transmogrify window (/transmog).');
+('mod-transmog-plus', 27, 'look unlocked. Find it in the transmogrification window.');

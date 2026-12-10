@@ -1,11 +1,12 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Items tab filters: a name search and a Missing view under the grid, which lists the looks the
 -- account hasn't collected yet, and Type and Sort menus above it. Collected looks are filtered
 -- here; missing looks come from the server (GetMissing), which knows every item and runs the
 -- search, type and sort there too.
 
-Transmog.NO_TRANSMOGS_TEXT = "You have yet to uncover any other appearance for this item. \nAppearances unlock when you loot, buy, craft or equip an item."
+Transmog.NO_TRANSMOGS_TEXT = L.NoOtherAppearances
 
 local SEARCH_DELAY = 0.4
 local MISSING_TIMEOUT = 5
@@ -67,10 +68,10 @@ local SLOT_TYPES = {
 }
 
 Transmog.SORTS = {
-    { key = "default", text = "Default" },
-    { key = "name", text = "Name" },
-    { key = "quality", text = "Quality" },
-    { key = "level", text = "Item Level" },
+    { key = "default", text = L["Default"] },
+    { key = "name", text = L["Name"] },
+    { key = "quality", text = L["Quality"] },
+    { key = "level", text = L["Item Level"] },
 }
 -- The server's GetMissing sort field for each.
 local SERVER_SORT = { default = 0, name = 1, quality = 0, level = 2 }
@@ -93,11 +94,16 @@ local function lookType(item)
         typeByName = {}
         for _, list in ipairs({ ARMOR_TYPES, WEAPON_TYPES }) do
             for _, t in ipairs(list) do
-                typeByName[(t[1] == 2 and "Weapon" or "Armor") .. ":" .. (t[4] or t[3])] = typeKey(t[1], t[2])
+                local itemClass = t[1] == 2 and "Weapon" or "Armor"
+                local itemSubclass = t[4] or t[3]
+                local key = typeKey(t[1], t[2])
+                typeByName[itemClass .. ":" .. itemSubclass] = key
+                typeByName[L[itemClass] .. ":" .. L[itemSubclass]] = key
             end
         end
     end
-    return typeByName[class .. ":" .. (subclass or "")]
+    subclass = string.gsub(subclass or "", "'", "’")
+    return typeByName[class .. ":" .. subclass]
 end
 
 function Transmog:SlotTypes(slot)
@@ -132,7 +138,7 @@ function Transmog:LookTypeText(item)
     local types = SLOT_TYPES[self.currentTransmogSlot or 0]
     for _, t in ipairs(types or {}) do
         if typeKey(t[1], t[2]) == key then
-            return t[3]
+            return L[t[3]]
         end
     end
     return item.t2
@@ -206,7 +212,7 @@ function Transmog:GetShownLooks(slot, itemClass)
     local shown = {}
     local typeFilter = self:SlotTypeFilter(slot)
     local wantType = typeFilter and typeKey(typeFilter[1], typeFilter[2])
-    local typeLabel = typeFilter and typeFilter[3] or nil
+    local typeLabel = typeFilter and L[typeFilter[3]] or nil
 
     if self.showMissing then
         local key = slot .. ":" .. equippedId(slot) .. ":" .. lower(serverQuery()) .. ":" ..
@@ -218,10 +224,10 @@ function Transmog:GetShownLooks(slot, itemClass)
         end
 
         if missing.unsupported then
-            return shown, "Listing missing appearances needs a server update on this realm."
+            return shown, L["Listing missing appearances needs a server update on this realm."]
         end
         if missing.loading then
-            return shown, "Looking for missing appearances..."
+            return shown, L["Looking for missing appearances..."]
         end
 
         for _, id in ipairs(missing.ids) do
@@ -232,7 +238,7 @@ function Transmog:GetShownLooks(slot, itemClass)
                 table.insert(shown, {
                     ['id'] = id,
                     ['equip_slot'] = invType,
-                    ['name'] = name or ("Item #" .. id),
+                    ['name'] = name or (L["Item #"] .. id),
                     ['link'] = link,
                     ['quality'] = quality or 1,
                     ['sources'] = { id },
@@ -243,12 +249,12 @@ function Transmog:GetShownLooks(slot, itemClass)
 
         if table.getn(shown) == 0 then
             if serverQuery() ~= "" then
-                return shown, "No missing appearances match your search."
+                return shown, L["No missing appearances match your search."]
             end
             if typeLabel then
-                return shown, "You have collected every " .. typeLabel .. " appearance this item can use."
+                return shown, L["You have collected every %s appearance this item can use."]:format(typeLabel)
             end
-            return shown, "You have collected every appearance this item can use."
+            return shown, L["You have collected every appearance this item can use."]
         end
         return shown, nil
     end
@@ -267,7 +273,7 @@ function Transmog:GetShownLooks(slot, itemClass)
         return shown, self.NO_TRANSMOGS_TEXT
     end
     if table.getn(shown) == 0 then
-        return shown, "No collected appearances match your search."
+        return shown, L["No collected appearances match your search."]
     end
     return shown, nil
 end
@@ -371,7 +377,7 @@ function Transmog:SetMissingShade(index, missing)
         tint:SetTexture(0, 0, 0, 0.35)
         local label = shade:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         label:SetPoint("BOTTOM", shade, "BOTTOM", 0, 8)
-        label:SetText("Not collected")
+        label:SetText(L["Not collected"])
         look.missingShade = shade
     end
     if missing then
@@ -479,14 +485,14 @@ function Transmog:UpdateFilterButtons()
     local types = slot and SLOT_TYPES[slot]
     if types then
         local picked = self:SlotTypeFilter(slot)
-        TransmogFrameFiltersType:SetText(picked and picked[3] or "All Types")
+        TransmogFrameFiltersType:SetText(picked and L[picked[3]] or L["All Types"])
         TransmogFrameFiltersType:Show()
     else
         TransmogFrameFiltersType:Hide()
     end
     for _, sort in ipairs(self.SORTS) do
         if sort.key == self.lookSort then
-            TransmogFrameFiltersSort:SetText("Sort: " .. sort.text)
+            TransmogFrameFiltersSort:SetText(L["Sort: "] .. sort.text)
         end
     end
 end
@@ -503,8 +509,8 @@ function TransmogFilters_OnTypeClick(button)
     -- the types this slot actually has.
     local counts = not Transmog.showMissing and Transmog:CountLookTypes(slot, Transmog.currentTransmogItemClass)
     local entries = {
-        { text = "Item Type", isTitle = true, notCheckable = true },
-        { text = "All Types", checked = pickedKey == nil, func = function()
+        { text = L["Item Type"], isTitle = true, notCheckable = true },
+        { text = L["All Types"], checked = pickedKey == nil, func = function()
             Transmog:SetSlotTypeFilter(slot, nil)
             filtersChanged()
         end },
@@ -514,7 +520,7 @@ function TransmogFilters_OnTypeClick(button)
         local count = counts and counts[key] or 0
         if not counts or count > 0 or key == pickedKey then
             table.insert(entries, {
-                text = counts and (t[3] .. " |cff808080(" .. count .. ")|r") or t[3],
+                text = counts and (L[t[3]] .. " |cff808080(" .. count .. ")|r") or L[t[3]],
                 checked = key == pickedKey,
                 func = function()
                     Transmog:SetSlotTypeFilter(slot, key)
@@ -528,7 +534,7 @@ function TransmogFilters_OnTypeClick(button)
 end
 
 function TransmogFilters_OnSortClick(button)
-    local entries = { { text = "Sort By", isTitle = true, notCheckable = true } }
+    local entries = { { text = L["Sort By"], isTitle = true, notCheckable = true } }
     for _, sort in ipairs(Transmog.SORTS) do
         table.insert(entries, {
             text = sort.text,

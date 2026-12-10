@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- 3D previews in the Forms and Backpacks tiles (and the big model in the Forms tab).
 -- A 3.3.5 model frame shows a creature only once the client has it cached, and loads a model
@@ -71,9 +72,9 @@ loader:SetScript("OnUpdate", function(self, elapsed)
                 end
                 if not self.reported.any then
                     self.reported.any = true
-                    local what = model.want.creature and ("creature " .. model.want.creature) or model.want.file
-                    DEFAULT_CHAT_FRAME:AddMessage("|cffff80ff[Transmog]|r A preview didn't load (" .. tostring(what)
-                        .. "). Is the realm's client patch installed?")
+                    local what = model.want.creature and (L["creature "] .. model.want.creature) or model.want.file
+                    local message = L.PreviewFailed
+                    DEFAULT_CHAT_FRAME:AddMessage(message:format(tostring(what)))
                 end
             else
                 load(model)
@@ -192,7 +193,7 @@ end
 function Transmog:TileCameraCommand(args)
     local key = self.tab
     if not self.tileCamera[key] or not TransmogFrame:IsVisible() then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff80ff[Transmog]|r Open the Forms or Backpacks tab first.")
+        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff80ff[Transmog]|r Open the Forms or Backpacks tab first."])
         return
     end
     local vals = {}
@@ -210,6 +211,6 @@ function Transmog:TileCameraCommand(args)
             frameModel(frame.tileModel)
         end
     end
-    DEFAULT_CHAT_FRAME:AddMessage(string.format("|cffff80ff[Transmog]|r %s tiles: scale %.2f, depth %.2f, side %.2f, height %.2f",
+    DEFAULT_CHAT_FRAME:AddMessage(string.format(L.TileSettings,
         key, cam[1], cam[2], cam[3], cam[4]))
 end

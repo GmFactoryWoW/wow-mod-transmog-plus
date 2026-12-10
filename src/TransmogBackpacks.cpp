@@ -1,13 +1,15 @@
 #include "Transmog.h"
-#include "TransmogAddonProtocol.h"
 #include "Chat.h"
 #include "DBCStores.h"
 #include "Mail.h"
+#include "ObjectMgr.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
 #include "StringFormat.h"
+#include "TransmogAddonProtocol.h"
 #include <atomic>
 #include <memory>
+#include <utility>
 
 // Backpacks: a model on the character's back, shown through a hidden dummy aura whose spell
 // visual attaches the model (the realm's client patch carries the spells, visuals and models).
@@ -38,6 +40,24 @@ namespace
 
     std::unordered_map<ObjectGuid, std::unique_ptr<BackpackPlayerState>> playerStates;
     std::shared_mutex playerStatesMutex;
+}
+
+std::string_view Transmog::BackpackEntry::GetName(LocaleConstant locale) const
+{
+    if (locale == DEFAULT_LOCALE)
+        return name;
+
+    for (uint32 id = LANG_TRANSMOG_FIRST_BACKPACK_NAME; id <= LANG_TRANSMOG_LAST_BACKPACK_NAME; ++id)
+    {
+        ModuleString const* label = sObjectMgr->GetModuleString("mod-transmog-plus", id);
+        if (!label || ObjectMgr::GetLocaleString(label->Content, DEFAULT_LOCALE) != name)
+            continue;
+
+        std::string_view const localized = ObjectMgr::GetLocaleString(label->Content, locale);
+        return localized.empty() ? std::string_view(name) : localized;
+    }
+
+    return name;
 }
 
 void Transmog::LoadBackpacks()
@@ -148,7 +168,9 @@ bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce)
 
     if (announce)
     {
-        ChatHandler(player->GetSession()).PSendSysMessage("|cffff80ff[{}]|r {}", entry->name, Tstr(player->GetSession(), LANG_TRANSMOG_BACKPACK_ADDED));
+        WorldSession* session = player->GetSession();
+        ChatHandler(session).PSendSysMessage("|cffff80ff[{}]|r {}", entry->GetName(session->GetSessionDbLocaleIndex()),
+            GetUnlockMessage(session, LANG_TRANSMOG_BACKPACK_ADDED));
         TransmogAddon::SendBackpackUnlocked(player, id);
     }
     return true;
@@ -313,7 +335,13 @@ void Transmog::SendBackpackIntroMail(Player* player)
     if (!item)
         return;
 
-    MailDraft draft(BackpackMailSubject, BackpackMailBody);
+    bool const french = player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
+    std::string body = french ? BackpackMailBodyFr : BackpackMailBody;
+    constexpr std::string_view hint = " (/transmog)";
+    if (std::size_t const position = body.find(hint); !OpenAnywhere && position != std::string::npos)
+        body.erase(position, hint.size());
+
+    MailDraft draft(french ? BackpackMailSubjectFr : BackpackMailSubject, body);
     CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
     item->SaveToDB(trans); // must be in the DB before the mail references it
     draft.AddItem(item);
@@ -428,7 +456,9 @@ public:
 
         if (sTransmog->IsBackpackUnlocked(player->GetGUID(), entry->id))
         {
-            ChatHandler(player->GetSession()).PSendSysMessage("|cffff80ff[{}]|r {}", entry->name, Tstr(player->GetSession(), LANG_TRANSMOG_BACKPACK_KNOWN));
+            WorldSession* session = player->GetSession();
+            ChatHandler(session).PSendSysMessage("|cffff80ff[{}]|r {}",
+                entry->GetName(session->GetSessionDbLocaleIndex()), Tstr(session, LANG_TRANSMOG_BACKPACK_KNOWN));
             player->SendEquipError(EQUIP_ERR_NONE, item, nullptr);
             return true;
         }

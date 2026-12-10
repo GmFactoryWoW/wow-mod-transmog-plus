@@ -83,10 +83,21 @@ void Transmog::LoadConfig()
     BackpackMailEnable = sConfigMgr->GetOption<bool>("Transmog.Backpacks.Mail.Enable", true);
     BackpackMailItem = sConfigMgr->GetOption<uint32>("Transmog.Backpacks.Mail.Item", 27621);
     BackpackMailSender = sConfigMgr->GetOption<uint32>("Transmog.Backpacks.Mail.Sender", 9500000);
-    BackpackMailSubject = sConfigMgr->GetOption<std::string>("Transmog.Backpacks.Mail.Subject", "Something for your back");
-    BackpackMailBody = ExpandNewlines(sConfigMgr->GetOption<std::string>("Transmog.Backpacks.Mail.Body",
+    constexpr char defaultSubject[] = "Something for your back";
+    constexpr char defaultBody[] =
         "Adventurers have started carrying their gear on their backs!\n\n"
         "Use the enclosed Halfhill Farmer's Backpack to add it to your collection. It goes on right away.\n\n"
         "Every raid tier you clear unlocks another backpack. Pick between them, or take yours off, "
-        "in the Backpacks tab of the Transmogrify window (/transmog). A backpack hides your cloak while you wear it."));
+        "in the Backpacks tab of the Transmogrify window (/transmog). A backpack hides your cloak while you wear it.";
+
+    BackpackMailSubject = sConfigMgr->GetOption<std::string>("Transmog.Backpacks.Mail.Subject", defaultSubject);
+    BackpackMailBody = ExpandNewlines(sConfigMgr->GetOption<std::string>("Transmog.Backpacks.Mail.Body", defaultBody));
+    BackpackMailSubjectFr = BackpackMailSubject == defaultSubject ? "Un sac pour vos aventures" : BackpackMailSubject;
+    BackpackMailBodyFr = BackpackMailBody == defaultBody ?
+        "Les aventuriers ont commencé à transporter leur équipement sur le dos !\n\n"
+        "Utilisez le sac à dos du fermier de Micolline joint à cette lettre pour l’ajouter à votre collection. "
+        "Vous le porterez aussitôt.\n\n"
+        "Chaque palier de raid terminé débloque un sac à dos. Pour en changer ou le retirer, ouvrez "
+        "l’onglet Sacs à dos de la fenêtre de transmogrification (/transmog). Quand vous portez un sac, "
+        "il masque votre cape." : BackpackMailBody;
 }

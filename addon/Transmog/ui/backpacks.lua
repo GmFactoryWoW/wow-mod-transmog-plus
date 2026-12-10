@@ -1,31 +1,32 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Backpacks: a model on the back, per character. Unlocked ones are picked here and put on
 -- straight away (free); locked ones show what unlocks them. The server sends the list
 -- (Backpack:<id>:<unlocked>:<phase>:<byItem>:<model>:<name>) and the current choice.
 
-local NO_TRANSMOGS_TEXT = "You have yet to uncover any kind of appearance for this item. \nAppearances unlock when you loot, buy, craft or equip an item."
+local NO_TRANSMOGS_TEXT = L.NoAppearances
 
 -- Individual progression phase n means this content is cleared.
 Transmog.PHASE_NAMES = {
-    [1] = "Molten Core",
-    [2] = "Onyxia's Lair",
-    [3] = "Blackwing Lair",
-    [4] = "Zul'Gurub and the road to Ahn'Qiraj",
-    [5] = "the Ahn'Qiraj War Effort",
-    [6] = "the Temple of Ahn'Qiraj",
+    [1] = L["Molten Core"],
+    [2] = L["Onyxia's Lair"],
+    [3] = L["Blackwing Lair"],
+    [4] = L["Zul'Gurub and the road to Ahn'Qiraj"],
+    [5] = L["the Ahn'Qiraj War Effort"],
+    [6] = L["the Temple of Ahn'Qiraj"],
     [7] = "Naxxramas",
-    [8] = "the road to Outland",
-    [9] = "Karazhan, Gruul's Lair and Magtheridon's Lair",
-    [10] = "Serpentshrine Cavern and Tempest Keep",
-    [11] = "Hyjal Summit and Black Temple",
-    [12] = "Zul'Aman",
-    [13] = "the Sunwell Plateau",
-    [14] = "Naxxramas, the Eye of Eternity and the Obsidian Sanctum",
+    [8] = L["the road to Outland"],
+    [9] = L["Karazhan, Gruul's Lair and Magtheridon's Lair"],
+    [10] = L["Serpentshrine Cavern and Tempest Keep"],
+    [11] = L["Hyjal Summit and Black Temple"],
+    [12] = L["Zul'Aman"],
+    [13] = L["the Sunwell Plateau"],
+    [14] = L["Naxxramas, the Eye of Eternity and the Obsidian Sanctum"],
     [15] = "Ulduar",
-    [16] = "the Trial of the Crusader",
-    [17] = "Icecrown Citadel",
-    [18] = "the Ruby Sanctum",
+    [16] = L["the Trial of the Crusader"],
+    [17] = L["Icecrown Citadel"],
+    [18] = L["the Ruby Sanctum"],
 }
 
 local PHASE_NAMES = Transmog.PHASE_NAMES
@@ -35,12 +36,13 @@ local NONE_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 
 function Transmog:BackpackUnlockHint(entry)
     if entry.byItem then
-        return "Use the backpack from your introduction letter (in your mailbox) to unlock it."
+        return L["Use the backpack from your introduction letter (in your mailbox) to unlock it."]
     end
     if entry.phase and entry.phase > 0 then
-        return "Unlocks when you clear " .. (PHASE_NAMES[entry.phase] or ("progression phase " .. entry.phase)) .. "."
+        local phase = PHASE_NAMES[entry.phase] or (L["progression phase "] .. entry.phase)
+        return L["Unlocks when you clear "] .. phase .. "."
     end
-    return "Not unlockable yet."
+    return L["Not unlockable yet."]
 end
 
 function Transmog:SetBackpacksTabActive(active)
@@ -48,7 +50,8 @@ function Transmog:SetBackpacksTabActive(active)
         return
     end
     self:SetTabLook(TransmogFrameBackpacksButton, active)
-    TransmogFrameBackpacksButtonText:SetText((active and HIGHLIGHT_FONT_COLOR_CODE or NORMAL_FONT_COLOR_CODE) .. 'Backpacks')
+    local color = active and HIGHLIGHT_FONT_COLOR_CODE or NORMAL_FONT_COLOR_CODE
+    TransmogFrameBackpacksButtonText:SetText(color .. L["Backpacks"])
 end
 
 -- The tiles are shared with the other tabs: give them their model back.
@@ -107,7 +110,7 @@ function Transmog:ApplyBackpackResult(success, id)
     if success == 1 then
         PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Couldn't change the backpack (not unlocked yet?).")
+        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Couldn't change the backpack (not unlocked yet?)."])
     end
 end
 
@@ -141,9 +144,9 @@ function Transmog:RenderBackpacks()
             unlocked = unlocked + 1
         end
     end
-    TransmogFrameCollectedCollectedStatus:SetText("Backpacks: " .. unlocked .. "/" .. table.getn(self.backpackList))
+    TransmogFrameCollectedCollectedStatus:SetText(L["Backpacks: "] .. unlocked .. "/" .. table.getn(self.backpackList))
 
-    local entries = { { id = 0, name = "No backpack", unlocked = true, icon = NONE_ICON } }
+    local entries = { { id = 0, name = L["No backpack"], unlocked = true, icon = NONE_ICON } }
     for _, entry in ipairs(self.backpackList) do
         table.insert(entries, entry)
     end
@@ -180,11 +183,12 @@ function Transmog:RenderBackpacks()
 
             local hint
             if entry.id == 0 then
-                hint = "Wear no backpack and show your cloak."
+                hint = L["Wear no backpack and show your cloak."]
             elseif entry.unlocked then
-                hint = entry.id == chosen and "You're wearing this backpack. It hides your cloak." or "Click to put it on. It hides your cloak."
+                hint = entry.id == chosen and L["You're wearing this backpack. It hides your cloak."]
+                    or L["Click to put it on. It hides your cloak."]
             else
-                hint = "|cffff4444Locked.|r " .. self:BackpackUnlockHint(entry)
+                hint = L["|cffff4444Locked.|r "] .. self:BackpackUnlockHint(entry)
             end
             AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, hint)
 
@@ -223,7 +227,7 @@ function Transmog:RenderBackpacks()
         end
     end
 
-    TransmogFramePageText:SetText("Page " .. self.currentPage .. "/" .. self.totalPages)
+    TransmogFramePageText:SetText(L["Page "] .. self.currentPage .. "/" .. self.totalPages)
     if self.currentPage == 1 then
         TransmogFrameLeftArrow:Disable()
     else

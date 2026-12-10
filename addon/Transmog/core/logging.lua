@@ -1,15 +1,16 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local GAME_YELLOW = "|cffffd200"
 
 -- Prints a formatted error message to the default chat frame.
 function twferror(a)
-    DEFAULT_CHAT_FRAME:AddMessage('|cff69ccf0[TWFError]:|cffffffff ' .. a .. '. Please report.')
+    DEFAULT_CHAT_FRAME:AddMessage('|cff69ccf0[TWFError]:|cffffffff ' .. a .. L[". Please report."])
 end
 
 -- Prints a formatted message to the default chat frame.
 function twfprint(a)
     if a == nil then
-        twferror('Attempt to print a nil value.')
+        twferror(L["Attempt to print a nil value."])
         return false
     end
     DEFAULT_CHAT_FRAME:AddMessage(GAME_YELLOW .. a)

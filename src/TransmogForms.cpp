@@ -1,5 +1,4 @@
 #include "Transmog.h"
-#include "TransmogAddonProtocol.h"
 #include "Chat.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
@@ -7,6 +6,7 @@
 #include "SpellMgr.h"
 #include "TemporarySummon.h"
 #include "Timer.h"
+#include "TransmogAddonProtocol.h"
 #include <array>
 #include <memory>
 #include <unordered_set>
@@ -460,18 +460,21 @@ void Transmog::AnnounceFormUnlocks(Player* player, uint8 phase)
     if (!count)
         return;
 
-    uint32 text = LANG_TRANSMOG_FORMS_UNLOCKED;
+    TransmogString text = LANG_TRANSMOG_FORMS_UNLOCKED;
     if (player->getClass() == CLASS_SHAMAN)
         text = LANG_TRANSMOG_TOTEMS_UNLOCKED;
     else if (player->getClass() == CLASS_WARLOCK)
         text = LANG_TRANSMOG_DEMONS_UNLOCKED;
-    ChatHandler(player->GetSession()).PSendSysMessage("|cffff80ff{}|r {}", count, Tstr(player->GetSession(), text));
+
+    WorldSession* session = player->GetSession();
+    ChatHandler(session).PSendSysMessage("|cffff80ff{}|r {}", count, GetUnlockMessage(session, text));
     TransmogAddon::SendFormsUnlocked(player, phase);
 }
 
 // After learning a spell: each look of the player's class it unlocks, in chat and to the addon.
 void Transmog::AnnounceSpellFormUnlocks(Player* player, uint32 spellId)
 {
+    WorldSession* session = player->GetSession();
     std::unordered_set<uint32> announced;
     for (FormEntry const& entry : forms)
     {
@@ -480,7 +483,9 @@ void Transmog::AnnounceSpellFormUnlocks(Player* player, uint32 spellId)
         // A look in two forms' lists (Travel and Aquatic) is one look.
         if (!announced.insert(entry.displayId).second)
             continue;
-        ChatHandler(player->GetSession()).PSendSysMessage("|cffff80ff[{}]|r {}", entry.name, Tstr(player->GetSession(), LANG_TRANSMOG_FORM_LOOK_UNLOCKED));
+
+        ChatHandler(session).PSendSysMessage("|cffff80ff[{}]|r {}", entry.name,
+            GetUnlockMessage(session, LANG_TRANSMOG_FORM_LOOK_UNLOCKED));
     }
     if (!announced.empty())
         TransmogAddon::SendFormsUnlocked(player, GetProgressionPhase(player));

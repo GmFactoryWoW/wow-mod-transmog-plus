@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Initializes the transmog addon on load: sets up UI, hooks, and pre-caches items.
 function Transmog_OnLoad()
@@ -13,7 +14,7 @@ function Transmog_OnLoad()
 
     Transmog:cacheItem(51217)
 
-    TransmogFrameInstructions:SetText("Are you tired of wearing the same armor every day?\nSelect the item you wish to change and enjoy your new stylish look.")
+    TransmogFrameInstructions:SetText(L.ChooseAnItem)
     TransmogFrameNoTransmogs:SetText(Transmog.NO_TRANSMOGS_TEXT)
 
     -- The bar's XML size loses to its template's, which ran it past the window's right edge.
@@ -27,7 +28,7 @@ function Transmog_OnLoad()
     UIDropDownMenu_SetWidth(TransmogFrameOutfits, 123);
     TransmogFrameSaveOutfit:Disable()
     TransmogFrameDeleteOutfit:Disable()
-    UIDropDownMenu_SetText(TransmogFrameOutfits, "Outfits")
+    UIDropDownMenu_SetText(TransmogFrameOutfits, L["Outfits"])
 
     Transmog:CacheEquippedGear()
 
@@ -137,7 +138,7 @@ function Transmog_OnHide()
     Transmog.currentOutfit = nil
     TransmogFrameSaveOutfit:Disable()
     TransmogFrameDeleteOutfit:Disable()
-    UIDropDownMenu_SetText(TransmogFrameOutfits, "Outfits")
+    UIDropDownMenu_SetText(TransmogFrameOutfits, L["Outfits"])
 end
 
 -- Resets the transmog UI to its default state, optionally without re-requesting server data.
@@ -172,7 +173,7 @@ function Transmog:Reset(once)
     TransmogFramePlayerModel:SetUnit("player")
 
     Transmog_switchTab(self.tab)
-    AddButtonOnEnterTextTooltip(TransmogFrameRevert, "Reset")
-    AddButtonOnEnterTextTooltip(TransmogFrameRemoveAll, "Remove all transmogs", "Click Apply to confirm")
+    AddButtonOnEnterTextTooltip(TransmogFrameRevert, L["Reset"])
+    AddButtonOnEnterTextTooltip(TransmogFrameRemoveAll, L["Remove all transmogs"], L["Click Apply to confirm"])
 
 end

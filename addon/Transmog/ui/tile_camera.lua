@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Camera framing for the small preview tiles. Each race model carries its own camera, so a race
 -- needs its own offsets; one without them starts zoomed out on the whole body. Offsets are
@@ -110,7 +111,7 @@ function Transmog:RedressTileLater(model, redress)
 end
 
 local function slotLabel(slot)
-    return string.gsub(Transmog.inventorySlotNames[slot] or ("slot " .. slot), " Slot", "")
+    return string.gsub(Transmog.inventorySlotNames[slot] or (L["slot "] .. slot), " Slot", "")
 end
 
 -- /transmog camera <depth> <side> <height> [rotation]: nudges the selected slot's tiles for
@@ -118,7 +119,7 @@ end
 function Transmog:CameraCommand(args)
     local slot = self.currentTransmogSlot
     if not TransmogFrame:IsVisible() or not slot then
-        twfprint("Open the transmog window and pick a slot first, then: /transmog camera <depth> <side> <height> [rotation]")
+        twfprint(L.ChooseSlotForCamera)
         return
     end
 
@@ -127,16 +128,17 @@ function Transmog:CameraCommand(args)
     elseif args ~= "" then
         local depth, side, height, rotation = string.match(args, "^(%-?[%d%.]+)%s+(%-?[%d%.]+)%s+(%-?[%d%.]+)%s*(%-?[%d%.]*)$")
         if not depth then
-            twfprint("Usage: /transmog camera <depth> <side> <height> [rotation], or /transmog camera reset")
+            twfprint(L.CameraUsage)
             return
         end
         self.cameraNudge[slot] = { tonumber(depth), tonumber(side), tonumber(height), tonumber(rotation) }
     end
 
     local nudge = self.cameraNudge[slot] or { 0, 0, 0 }
-    twfprint(slotLabel(slot) .. " tiles, race " .. tostring(self.race) .. ": depth " .. nudge[1] .. ", side " .. nudge[2]
-        .. ", height " .. nudge[3] .. (nudge[4] and (", rotation " .. nudge[4]) or "")
-        .. ". Positive depth zooms in, positive height shows lower on the body.")
+    local rotation = nudge[4] and (L[", rotation "] .. nudge[4]) or ""
+    local offsets = L["%s tiles, race %s: depth %s, side %s, height %s%s"]:format(
+        slotLabel(slot), tostring(self.race), tostring(nudge[1]), tostring(nudge[2]), tostring(nudge[3]), rotation)
+    twfprint(offsets .. L[". Positive depth zooms in, positive height shows lower on the body."])
 
     if self.tab == 'illusions' then
         self:RenderIllusions()

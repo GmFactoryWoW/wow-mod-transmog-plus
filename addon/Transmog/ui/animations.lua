@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local GAME_YELLOW = "|cffffd200"
 Transmog.slotGlowFrames = {}
@@ -360,7 +361,7 @@ function Transmog:addWonItem(itemID)
 
         self:cacheItem(itemID)
 
-        twfprint(GAME_YELLOW .. '[' .. name .. ']' .. HIGHLIGHT_FONT_COLOR_CODE .. ' was added to your collection.')
+        twfprint(GAME_YELLOW .. '[' .. name .. ']' .. HIGHLIGHT_FONT_COLOR_CODE .. L[" was added to your collection."])
 
         local newTransmogIndex = 0
         for i = 1, self:tableSize(self.newTransmogAlert.wonItems), 1 do
@@ -487,7 +488,7 @@ Transmog.newTransmogAlert:SetScript("OnUpdate", function()
 end)
 
 function Transmog_close_placement()
-    twfprint('|cAnchor window closed. Type |cfffff569/transmog |cto show the Anchor window.')
+    twfprint(L["Alert position window closed."])
     Transmog.newTransmogAlert:HideAnchor()
 end
 

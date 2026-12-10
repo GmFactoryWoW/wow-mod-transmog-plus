@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 -- Forms: druid shapeshift looks, one choice per form, like the retail barber shop. The server
 -- sends every look (Form:<display>:<unlocked>:<phase>:<form>:<preview creature>:<name>), followed
@@ -9,37 +10,47 @@ local Transmog = _G.Transmog
 -- Warlocks get it as Demons: one look per demon.
 
 local DRUID_FORMS = {
-    { key = "bear",    name = "Bear Form",     icon = "Interface\\Icons\\Ability_Racial_BearForm" },
-    { key = "cat",     name = "Cat Form",      icon = "Interface\\Icons\\Ability_Druid_CatForm" },
-    { key = "travel",  name = "Travel Form",   icon = "Interface\\Icons\\Ability_Druid_TravelForm" },
-    { key = "aquatic", name = "Aquatic Form",  icon = "Interface\\Icons\\Ability_Druid_AquaticForm" },
-    { key = "flight",  name = "Flight Form",   icon = "Interface\\Icons\\Ability_Druid_FlightForm" },
-    { key = "moonkin", name = "Moonkin Form",  icon = "Interface\\Icons\\Spell_Nature_ForceOfNature" },
-    { key = "tree",    name = "Tree of Life",  icon = "Interface\\Icons\\Ability_Druid_TreeofLife" },
+    { key = "bear",    name = GetSpellInfo(5487) or L["Bear Form"],
+      icon = "Interface\\Icons\\Ability_Racial_BearForm" },
+    { key = "cat",     name = GetSpellInfo(768) or L["Cat Form"],
+      icon = "Interface\\Icons\\Ability_Druid_CatForm" },
+    { key = "travel",  name = GetSpellInfo(783) or L["Travel Form"],
+      icon = "Interface\\Icons\\Ability_Druid_TravelForm" },
+    { key = "aquatic", name = GetSpellInfo(1066) or L["Aquatic Form"],
+      icon = "Interface\\Icons\\Ability_Druid_AquaticForm" },
+    { key = "flight",  name = GetSpellInfo(33943) or L["Flight Form"],
+      icon = "Interface\\Icons\\Ability_Druid_FlightForm" },
+    { key = "moonkin", name = GetSpellInfo(24858) or L["Moonkin Form"],
+      icon = "Interface\\Icons\\Spell_Nature_ForceOfNature" },
+    { key = "tree",    name = GetSpellInfo(33891) or L["Tree of Life"],
+      icon = "Interface\\Icons\\Ability_Druid_TreeofLife" },
 }
 
+local DIRE_BEAR_NAME = GetSpellInfo(9634) or L["Dire Bear Form"]
+local SWIFT_FLIGHT_NAME = GetSpellInfo(40120) or L["Swift Flight Form"]
+
 local SHAMAN_TOTEMS = {
-    { key = "fire",  name = "Fire Totem",  icon = "Interface\\Icons\\Spell_Fire_SearingTotem" },
-    { key = "earth", name = "Earth Totem", icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02" },
-    { key = "water", name = "Water Totem", icon = "Interface\\Icons\\Spell_Nature_ManaRegenTotem" },
-    { key = "air",   name = "Air Totem",   icon = "Interface\\Icons\\Spell_Nature_Windfury" },
+    { key = "fire",  name = L["Fire Totem"],  icon = "Interface\\Icons\\Spell_Fire_SearingTotem" },
+    { key = "earth", name = L["Earth Totem"], icon = "Interface\\Icons\\Spell_Nature_StrengthOfEarthTotem02" },
+    { key = "water", name = L["Water Totem"], icon = "Interface\\Icons\\Spell_Nature_ManaRegenTotem" },
+    { key = "air",   name = L["Air Totem"],   icon = "Interface\\Icons\\Spell_Nature_Windfury" },
 }
 
 local WARLOCK_DEMONS = {
-    { key = "imp",        name = "Imp",        icon = "Interface\\Icons\\Spell_Shadow_SummonImp" },
-    { key = "voidwalker", name = "Voidwalker", icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker" },
-    { key = "succubus",   name = "Succubus",   icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus" },
-    { key = "felhunter",  name = "Felhunter",  icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter" },
-    { key = "felguard",   name = "Felguard",   icon = "Interface\\Icons\\Spell_Shadow_SummonFelGuard" },
-    { key = "infernal",   name = "Infernal",   icon = "Interface\\Icons\\Spell_Shadow_SummonInfernal" },
-    { key = "doomguard",  name = "Doomguard",  icon = "Interface\\Icons\\Spell_Shadow_AntiMagicShell" },
+    { key = "imp",        name = L["Imp"],        icon = "Interface\\Icons\\Spell_Shadow_SummonImp" },
+    { key = "voidwalker", name = L["Voidwalker"], icon = "Interface\\Icons\\Spell_Shadow_SummonVoidWalker" },
+    { key = "succubus",   name = L["Succubus"],   icon = "Interface\\Icons\\Spell_Shadow_SummonSuccubus" },
+    { key = "felhunter",  name = L["Felhunter"],  icon = "Interface\\Icons\\Spell_Shadow_SummonFelHunter" },
+    { key = "felguard",   name = L["Felguard"],   icon = "Interface\\Icons\\Spell_Shadow_SummonFelGuard" },
+    { key = "infernal",   name = L["Infernal"],   icon = "Interface\\Icons\\Spell_Shadow_SummonInfernal" },
+    { key = "doomguard",  name = L["Doomguard"],  icon = "Interface\\Icons\\Spell_Shadow_AntiMagicShell" },
 }
 
 local _, playerClass = UnitClass("player")
 local TOTEMS = playerClass == "SHAMAN"
 local DEMONS = playerClass == "WARLOCK"
 local FORMS = TOTEMS and SHAMAN_TOTEMS or DEMONS and WARLOCK_DEMONS or DRUID_FORMS
-local TAB_NAME = TOTEMS and "Totems" or DEMONS and "Demons" or "Forms"
+local TAB_NAME = TOTEMS and L["Totems"] or DEMONS and L["Demons"] or L["Forms"]
 
 Transmog.formKey = FORMS[1].key
 
@@ -53,13 +64,13 @@ end
 
 function Transmog:FormUnlockHint(entry)
     if entry.spell then
-        return "Comes with " .. entry.spell .. "."
+        return L["Comes with "] .. entry.spell .. "."
     end
     if entry.phase and entry.phase > 0 then
         local names = self.PHASE_NAMES or {}
-        return "Unlocks when you clear " .. (names[entry.phase] or ("progression phase " .. entry.phase)) .. "."
+        return L["Unlocks when you clear "] .. (names[entry.phase] or (L["progression phase "] .. entry.phase)) .. "."
     end
-    return "Available from the start."
+    return L["Available from the start."]
 end
 
 -- The big character model on the left shows a look like the barber shop does: the chosen one,
@@ -133,7 +144,7 @@ function Transmog:FormPicker()
             GameTooltip:SetOwner(button, "ANCHOR_TOP")
             GameTooltip:AddLine(formInfo(button.key).name, 1, 1, 1)
             local unlocked, total = Transmog:CountForms(button.key)
-            GameTooltip:AddLine(unlocked .. "/" .. total .. " looks unlocked", 1, 0.82, 0)
+            GameTooltip:AddLine(unlocked .. "/" .. total .. L[" looks unlocked"], 1, 0.82, 0)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -194,7 +205,7 @@ end
 function Transmog:OnFormSpell(display, spellId)
     local entry = self.formList and self.formList[#self.formList]
     if entry and entry.id == display and spellId then
-        entry.spell = GetSpellInfo(spellId) or "a spell you haven't learned"
+        entry.spell = GetSpellInfo(spellId) or L["a spell you haven't learned"]
     end
 end
 
@@ -228,7 +239,7 @@ function Transmog:ApplyFormResult(success)
     if success == 1 then
         PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Couldn't change the look (not unlocked yet?).")
+        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Couldn't change the look (not unlocked yet?)."])
     end
 end
 
@@ -272,7 +283,7 @@ function Transmog:RenderForms()
     TransmogFrameCollectedCollectedStatus:SetText(TAB_NAME .. ": " .. unlocked .. "/" .. total)
 
     local info = formInfo(key)
-    local entries = { { id = 0, name = "Default " .. info.name, unlocked = true, icon = info.icon } }
+    local entries = { { id = 0, name = L["Default %s"]:format(info.name), unlocked = true, icon = info.icon } }
     for _, entry in ipairs(self.formList) do
         if entry.form == key then
             table.insert(entries, entry)
@@ -311,15 +322,14 @@ function Transmog:RenderForms()
 
             local hint
             if entry.id == 0 then
-                hint = TOTEMS and ("Your race's " .. info.name .. ".")
-                    or DEMONS and ("The " .. info.name .. "'s own look.")
-                    or ("Your usual " .. info.name .. ".")
+                local defaultHint = TOTEMS and L["Your race's %s."]
+                    or DEMONS and L["The %s's own look."] or L["Your usual %s."]
+                hint = defaultHint:format(info.name)
             elseif entry.unlocked then
-                hint = entry.id == chosen and "You're using this look."
-                    or "Click to use this look for " .. (TOTEMS and ("your " .. string.lower(info.name) .. "s")
-                        or DEMONS and ("your " .. info.name) or info.name) .. "."
+                hint = entry.id == chosen and L["You're using this look."]
+                    or L["Click to use this look for %s."]:format(info.name)
             else
-                hint = "|cffff4444Locked.|r " .. self:FormUnlockHint(entry)
+                hint = L["|cffff4444Locked.|r "] .. self:FormUnlockHint(entry)
             end
             AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, hint)
             -- Hovering a tile tries the look on the big model; leaving goes back to the chosen one.
@@ -367,7 +377,7 @@ function Transmog:RenderForms()
 
     self:PreviewFormLook(self:ChosenFormPreview())
 
-    TransmogFramePageText:SetText("Page " .. self.currentPage .. "/" .. self.totalPages)
+    TransmogFramePageText:SetText(L["Page "] .. self.currentPage .. "/" .. self.totalPages)
     if self.currentPage == 1 then
         TransmogFrameLeftArrow:Disable()
     else
@@ -392,8 +402,8 @@ function Transmog:ShowFormsView()
     if form > 0 then
         local _, name = GetShapeshiftFormInfo(form)
         for _, f in ipairs(FORMS) do
-            if name and (name == f.name or (f.key == "bear" and name == "Dire Bear Form")
-                    or (f.key == "flight" and name == "Swift Flight Form")) then
+            if name and (name == f.name or (f.key == "bear" and name == DIRE_BEAR_NAME)
+                    or (f.key == "flight" and name == SWIFT_FLIGHT_NAME)) then
                 self.formKey = f.key
             end
         end

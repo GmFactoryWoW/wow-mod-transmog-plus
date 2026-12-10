@@ -1,22 +1,22 @@
 #include "Transmog.h"
-#include "TransmogAddonProtocol.h"
-#include "ScriptMgr.h"
 #include "Chat.h"
-#include "Player.h"
-#include "WorldSession.h"
-#include "Util.h"
-#include "Tokenize.h"
 #include "DBCStores.h"
+#include "Player.h"
+#include "ScriptMgr.h"
 #include "Timer.h"
-#include <sstream>
-#include <vector>
-#include <string>
-#include <string_view>
+#include "Tokenize.h"
+#include "TransmogAddonProtocol.h"
+#include "Util.h"
+#include "WorldSession.h"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <sstream>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <unordered_map>
+#include <vector>
 
 // The addon protocol is carried through player chat messages using colon-delimited fields.
 namespace TransmogAddon
@@ -519,13 +519,14 @@ namespace TransmogAddon
             return;
 
         ObjectGuid guid = player->GetGUID();
+        LocaleConstant locale = player->GetSession()->GetSessionDbLocaleIndex();
         SendToClient(player, "Backpacks:start");
         for (Transmog::BackpackEntry const& entry : sTransmog->backpacks)
         {
             std::string line = "Backpack:" + std::to_string(entry.id) + ":"
                 + (sTransmog->IsBackpackUnlocked(guid, entry.id) ? "1" : "0") + ":"
                 + std::to_string(entry.unlockPhase) + ":" + (entry.unlockItem ? "1" : "0") + ":"
-                + entry.model + ":" + entry.name;
+                + entry.model + ":" + std::string(entry.GetName(locale));
             SendToClient(player, line.substr(0, MAX_PAYLOAD));
         }
         SendToClient(player, "Backpacks:end");

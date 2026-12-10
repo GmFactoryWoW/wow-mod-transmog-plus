@@ -5,6 +5,7 @@
 -- Loaded after transmog.xml: it needs TransmogFrame.
 
 local Transmog = _G.Transmog
+local L = Transmog.L
 
 if not (Journal and Journal.RegisterTab and (Journal.API or 0) >= 1 and TransmogFrame) then return end
 
@@ -97,7 +98,7 @@ end
 
 Journal.RegisterTab({
     key = "appearances",
-    name = "Appearances",
+    name = L["Appearances"],
     order = 70,
     icon = "Interface\\Icons\\INV_Chest_Cloth_17",
     build = function (panel)
@@ -115,7 +116,7 @@ Journal.RegisterTab({
         if TransmogFrame:IsShown() then
             status:SetText("")
         else
-            status:SetText("Opening your appearances...\n\n|cff9d9d9dIf nothing opens, this realm only lets you change appearances at a Transmogrifier.|r")
+            status:SetText(L.OpeningAppearances)
             SendAddonMessage(Transmog.prefix, "RequestPortable", "WHISPER", UnitName("player"))
         end
     end,
@@ -133,6 +134,6 @@ end)
 -- Closing the transmog window while it's in the Journal leaves the tab with a way back.
 TransmogFrame:HookScript("OnHide", function ()
     if docked and status then
-        status:SetText("The transmog window is closed.\n\n|cff9d9d9dClick the Appearances tab again to open it.|r")
+        status:SetText(L.ClosedAppearances)
     end
 end)

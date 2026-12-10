@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 
@@ -15,7 +16,7 @@ function Transmog:transmogStatus()
 					local eName = GetItemInfo(eqItemLink)
 					-- The worn item can be missing from the client cache (nil name).
 					if eName then
-						self.equippedTransmogs[eName] = "(Hidden)"
+						self.equippedTransmogs[eName] = L["(Hidden)"]
 					else
 						self:cacheItem(eqItemLink)
 					end
@@ -62,7 +63,8 @@ function Transmog:transmogStatus()
             getglobal(frame:GetName() .. 'NoEquip'):Show()
             getglobal(frame:GetName() .. 'BorderHi'):Hide()
 
-            AddButtonOnEnterTextTooltip(frame, self.inventorySlotNames[InventorySlotId], "There is no equipped item in this slot", true)
+            AddButtonOnEnterTextTooltip(frame, self.inventorySlotNames[InventorySlotId],
+                L["There is no equipped item in this slot"], true)
         end
     end
 
@@ -95,7 +97,7 @@ function Transmog:transmogStatus()
                     getglobal(frame:GetName() .. 'BorderHi'):Show()
 
                     if self.transmogStatusFromServer[InventorySlotId] == Transmog.HIDDEN_ITEM_ID then
-                        AddButtonOnEnterTooltipFashion(frame, eqItemLink, "(Hidden)", true)
+                        AddButtonOnEnterTooltipFashion(frame, eqItemLink, L["(Hidden)"], true)
 
                         local emptyTexture = string.lower(TransmogFrame_Explode(slotName, 'Slot')[1])
                         if emptyTexture == 'wrist' then
@@ -180,7 +182,7 @@ function Transmog:ApplyTransmogResult(success, data)
 			Transmog.transmogStatusToServer[slot] = itemID
         end
 	else
-		DEFAULT_CHAT_FRAME:AddMessage("|cffff4444[Transmog]|r Failed to apply transmogrification (appearance incompatible or empty slot).")
+		DEFAULT_CHAT_FRAME:AddMessage(L.ApplyFailed)
 		-- Revert pending changes that did not succeed
 		for slot, itemID in pairs(Transmog.transmogStatusToServer) do
 			if Transmog.transmogStatusFromServer[slot] ~= itemID then

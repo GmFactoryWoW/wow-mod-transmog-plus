@@ -1,4 +1,5 @@
 #include "Transmog.h"
+#include "StringFormat.h"
 #include <algorithm>
 
 // One shared instance owns module configuration and in-memory state.
@@ -8,23 +9,46 @@ Transmog* Transmog::instance()
     return &instance;
 }
 
-std::string Transmog::GetSlotName(uint8 slot)
+std::string Transmog::GetUnlockMessage(WorldSession* session, TransmogString id) const
 {
+    std::string message = Tstr(session, id);
+    // Older databases have the command embedded in the unlock text.
+    constexpr std::string_view legacyHint = " (/transmog)";
+    if (std::size_t const position = message.find(legacyHint); position != std::string::npos)
+    {
+        if (!OpenAnywhere)
+            message.erase(position, legacyHint.size());
+
+        return message;
+    }
+
+    if (OpenAnywhere && sObjectMgr->GetModuleString("mod-transmog-plus", LANG_TRANSMOG_OPEN_ANYWHERE_HINT))
+    {
+        message += ' ';
+        message += Acore::StringFormat(Tstr(session, LANG_TRANSMOG_OPEN_ANYWHERE_HINT), "/transmog");
+    }
+
+    return message;
+}
+
+std::string Transmog::GetSlotName(uint8 slot, LocaleConstant locale)
+{
+    bool const french = locale == LOCALE_frFR;
     switch (slot)
     {
-        case EQUIPMENT_SLOT_HEAD: return "Head";
-        case EQUIPMENT_SLOT_SHOULDERS: return "Shoulders";
-        case EQUIPMENT_SLOT_BODY: return "Shirt";
-        case EQUIPMENT_SLOT_CHEST: return "Chest";
-        case EQUIPMENT_SLOT_WAIST: return "Waist";
-        case EQUIPMENT_SLOT_LEGS: return "Legs";
-        case EQUIPMENT_SLOT_FEET: return "Feet";
-        case EQUIPMENT_SLOT_WRISTS: return "Wrists";
-        case EQUIPMENT_SLOT_HANDS: return "Hands";
-        case EQUIPMENT_SLOT_BACK: return "Back";
-        case EQUIPMENT_SLOT_MAINHAND: return "Main Hand";
-        case EQUIPMENT_SLOT_OFFHAND: return "Off Hand";
-        case EQUIPMENT_SLOT_RANGED: return "Ranged";
+        case EQUIPMENT_SLOT_HEAD: return french ? "Tête" : "Head";
+        case EQUIPMENT_SLOT_SHOULDERS: return french ? "Épaules" : "Shoulders";
+        case EQUIPMENT_SLOT_BODY: return french ? "Chemise" : "Shirt";
+        case EQUIPMENT_SLOT_CHEST: return french ? "Torse" : "Chest";
+        case EQUIPMENT_SLOT_WAIST: return french ? "Taille" : "Waist";
+        case EQUIPMENT_SLOT_LEGS: return french ? "Jambes" : "Legs";
+        case EQUIPMENT_SLOT_FEET: return french ? "Pieds" : "Feet";
+        case EQUIPMENT_SLOT_WRISTS: return french ? "Poignets" : "Wrists";
+        case EQUIPMENT_SLOT_HANDS: return french ? "Mains" : "Hands";
+        case EQUIPMENT_SLOT_BACK: return french ? "Dos" : "Back";
+        case EQUIPMENT_SLOT_MAINHAND: return french ? "Main droite" : "Main Hand";
+        case EQUIPMENT_SLOT_OFFHAND: return french ? "Main gauche" : "Off Hand";
+        case EQUIPMENT_SLOT_RANGED: return french ? "À distance" : "Ranged";
         case EQUIPMENT_SLOT_TABARD: return "Tabard";
         default: return "";
     }

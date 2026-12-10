@@ -1,4 +1,5 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local _, race = UnitRace('player')
 local _, class = UnitClass('player')
 
@@ -29,20 +30,20 @@ Transmog.inventorySlots = {
 }
 
 Transmog.inventorySlotNames = {
-    [1] = "Head Slot",
-    [3] = "Shoulder Slot",
-    [4] = "Shirt Slot",
-    [5] = "Chest Slot",
-    [6] = "Waist Slot",
-    [7] = "Legs Slot",
-    [8] = "Feet Slot",
-    [9] = "Wrist Slot",
-    [10] = "Hand Slot",
-    [15] = "Back Slot",
-    [16] = "Main Hand Slot",
-    [17] = "Off Hand Slot",
-    [18] = "Ranged Slot",
-    [19] = "Tabard Slot"
+    [1] = L["Head Slot"],
+    [3] = L["Shoulder Slot"],
+    [4] = L["Shirt Slot"],
+    [5] = L["Chest Slot"],
+    [6] = L["Waist Slot"],
+    [7] = L["Legs Slot"],
+    [8] = L["Feet Slot"],
+    [9] = L["Wrist Slot"],
+    [10] = L["Hand Slot"],
+    [15] = L["Back Slot"],
+    [16] = L["Main Hand Slot"],
+    [17] = L["Off Hand Slot"],
+    [18] = L["Ranged Slot"],
+    [19] = L["Tabard Slot"]
 }
 
 -- Must stay in sync with HIDDEN_ITEM_ID in mod-transmog-plus/src/Transmog.h.

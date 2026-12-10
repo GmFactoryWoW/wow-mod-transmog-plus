@@ -14,4 +14,4 @@ CREATE TABLE IF NOT EXISTS `mod_transmog_plus_forms` (
 
 DELETE FROM `module_string` WHERE `module` = 'mod-transmog-plus' AND `id` = 24;
 INSERT INTO `module_string` (`module`, `id`, `string`) VALUES
-('mod-transmog-plus', 24, 'new druid form looks unlocked. Pick them in the Forms tab of the Transmogrify window (/transmog).');
+('mod-transmog-plus', 24, 'new druid form looks unlocked. Find them in the Forms tab.');

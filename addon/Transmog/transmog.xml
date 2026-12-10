@@ -1,5 +1,5 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
-    
+
     <GameTooltip name="FashionTooltip" inherits="GameTooltipTemplate" parent="UIParent" hidden="true"/>
     <Frame name="TransmogFrameLookTemplate" virtual="true" framestrata="HIGH">
         <Size>
@@ -124,7 +124,7 @@
         <Layers>
             <Layer level="OVERLAY">
                 <FontString name="$parentItemName" inherits="GameFontNormalLarge" justifyH="LEFT"
-                            text="|cffa335eeChromatically Tempered Sword">
+                            text="">
                     <Anchors>
                         <Anchor point="TOPLEFT">
                             <Offset>
@@ -430,7 +430,7 @@
         </Size>
         <Layers>
             <Layer level="OVERLAY">
-                <FontString name="$parentTitle" inherits="GameFontNormal" text="[New Transmog] ANCHOR" hidden="true">
+                <FontString name="$parentTitle" inherits="GameFontNormal" text="TRANSMOG_LABEL_ANCHOR" hidden="true">
                     <Anchors>
                         <Anchor point="CENTER">
                             <Offset>
@@ -449,7 +449,8 @@
             </Anchor>
         </Anchors>
         <Frames>
-            <Button name="$parentTestPlacement" inherits="UIPanelButtonTemplate2" text="Test" hidden="true">
+            <Button name="$parentTestPlacement" inherits="UIPanelButtonTemplate2"
+                    text="TRANSMOG_LABEL_TEST" hidden="true">
                 <Size>
                     <AbsDimension x="50" y="40"/>
                 </Size>
@@ -466,7 +467,8 @@
                     </OnClick>
                 </Scripts>
             </Button>
-            <Button name="$parentClosePlacement" inherits="UIPanelButtonTemplate2" text="Close" hidden="true">
+            <Button name="$parentClosePlacement" inherits="UIPanelButtonTemplate2"
+                    text="TRANSMOG_LABEL_CLOSE" hidden="true">
                 <Size>
                     <AbsDimension x="50" y="40"/>
                 </Size>
@@ -565,7 +567,7 @@
                         </Anchor>
                     </Anchors>
                 </Texture>
-                <FontString name="$parentTitleText" inherits="GameFontNormal" text="Transmogrify">
+                <FontString name="$parentTitleText" inherits="GameFontNormal" text="TRANSMOG_LABEL_TITLE">
                     <Size>
                         <AbsDimension x="512" y="14"/>
                     </Size>
@@ -590,7 +592,7 @@
                     </Anchors>
                 </FontString>
                 <FontString name="$parentNoTransmogs" hidden="true" justifyH="center" inherits="GameFontNormal"
-                            text="test">
+                            text="">
                     <Size>
                         <AbsDimension x="370" y="36"/>
                     </Size>
@@ -602,7 +604,8 @@
                         </Anchor>
                     </Anchors>
                 </FontString>
-                <FontString name="$parentPageText" hidden="true" inherits="GameFontHighlightSmall" text="Page 1"
+                <FontString name="$parentPageText" hidden="true" inherits="GameFontHighlightSmall"
+                            text="TRANSMOG_LABEL_PAGE_ONE"
                             justifyH="CENTER">
                     <Size>
                         <AbsDimension x="80" y="36"/>
@@ -630,7 +633,7 @@
             </Layer>
         </Layers>
         <Frames>
-            <Button name="$parentOutfits" inherits="UIDropDownMenuTemplate" text="Outfits">
+            <Button name="$parentOutfits" inherits="UIDropDownMenuTemplate" text="TRANSMOG_LABEL_OUTFITS">
                 <Anchors>
                     <Anchor point="TOPLEFT">
                         <Offset>
@@ -643,14 +646,15 @@
                     </OnLoad>
                     <OnEnter>
                         GameTooltip:SetOwner(this, "ANCHOR_TOPRIGHT");
-                        GameTooltip:SetText('Select an Outfit', nil, nil, nil, nil, 1);
+                        GameTooltip:SetText(Transmog.L["Select an Outfit"], nil, nil, nil, nil, 1);
                     </OnEnter>
                     <OnLeave>
                         GameTooltip:Hide();
                     </OnLeave>
                 </Scripts>
             </Button>
-            <Button name="$parentSaveOutfit" inherits="UIPanelButtonTemplate2" text="Save" topLevel="true">
+            <Button name="$parentSaveOutfit" inherits="UIPanelButtonTemplate2"
+                    text="TRANSMOG_LABEL_SAVE" topLevel="true">
                 <Size>
                     <AbsDimension x="60" y="24"/>
                 </Size>
@@ -681,7 +685,7 @@
                 <Scripts>
                     <OnEnter>
                         GameTooltip:SetOwner(this, "ANCHOR_RIGHT", -(this:GetWidth() / 4), -(this:GetHeight() / 4));
-                        GameTooltip:SetText("Delete Outfit");
+                        GameTooltip:SetText(Transmog.L["Delete Outfit"]);
                     </OnEnter>
                     <OnLeave>
                         GameTooltip:Hide();
@@ -1017,7 +1021,8 @@
                         </Anchors>
                         <Layers>
                             <Layer level="ARTWORK">
-                                <FontString name="$parentHint" inherits="GameFontDisableSmall" text="Search">
+                                <FontString name="$parentHint" inherits="GameFontDisableSmall"
+                                            text="TRANSMOG_LABEL_SEARCH">
                                     <Anchors>
                                         <Anchor point="LEFT">
                                             <Offset>
@@ -1051,7 +1056,7 @@
                         </Scripts>
                     </EditBox>
                     <!-- Above the grid, left of the Collected bar; ui/item_filters.lua fills the menus. -->
-                    <Button name="$parentType" inherits="UIPanelButtonTemplate" text="All Types">
+                    <Button name="$parentType" inherits="UIPanelButtonTemplate" text="TRANSMOG_LABEL_ALL_TYPES">
                         <Size>
                             <AbsDimension x="140" y="20"/>
                         </Size>
@@ -1068,8 +1073,8 @@
                             </OnClick>
                             <OnEnter>
                                 GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
-                                GameTooltip:SetText("Item type")
-                                GameTooltip:AddLine("Show only one armor or weapon type.", 1, 1, 1, true)
+                                GameTooltip:SetText(Transmog.L["Item type"])
+                                GameTooltip:AddLine(Transmog.L["Show only one armor or weapon type."], 1, 1, 1, true)
                                 GameTooltip:Show()
                             </OnEnter>
                             <OnLeave>
@@ -1077,7 +1082,7 @@
                             </OnLeave>
                         </Scripts>
                     </Button>
-                    <Button name="$parentSort" inherits="UIPanelButtonTemplate" text="Sort: Default">
+                    <Button name="$parentSort" inherits="UIPanelButtonTemplate" text="TRANSMOG_LABEL_DEFAULT_SORT">
                         <Size>
                             <AbsDimension x="140" y="20"/>
                         </Size>
@@ -1107,15 +1112,15 @@
                         </Anchors>
                         <Scripts>
                             <OnLoad>
-                                getglobal(this:GetName() .. "Text"):SetText("Missing")
+                                getglobal(this:GetName() .. "Text"):SetText(Transmog.L["Missing"])
                             </OnLoad>
                             <OnClick>
                                 TransmogFilters_OnMissingClick(this)
                             </OnClick>
                             <OnEnter>
                                 GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
-                                GameTooltip:SetText("Missing appearances")
-                                GameTooltip:AddLine("Show the looks this item could use that you haven't collected yet.", 1, 1, 1, true)
+                                GameTooltip:SetText(Transmog.L["Missing appearances"])
+                                GameTooltip:AddLine(Transmog.L.MissingFilterDescription, 1, 1, 1, true)
                                 GameTooltip:Show()
                             </OnEnter>
                             <OnLeave>
@@ -1134,7 +1139,7 @@
                     </Anchor>
                 </Anchors>
             </Button>
-            <Button name="$parentApplyButton" inherits="UIPanelButtonTemplate2" text="Apply">
+            <Button name="$parentApplyButton" inherits="UIPanelButtonTemplate2" text="TRANSMOG_LABEL_APPLY">
                 <Size>
                     <AbsDimension x="120" y="22"/>
                 </Size>

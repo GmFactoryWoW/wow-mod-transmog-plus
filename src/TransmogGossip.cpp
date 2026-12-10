@@ -1,7 +1,7 @@
 #include "Transmog.h"
-#include "TransmogAddonProtocol.h"
 #include "Chat.h"
 #include "ScriptedGossip.h"
+#include "TransmogAddonProtocol.h"
 #include <algorithm>
 #include <vector>
 
@@ -53,7 +53,7 @@ public:
 
         for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
         {
-            std::string const slotName = Transmog::GetSlotName(slot);
+            std::string const slotName = Transmog::GetSlotName(slot, session->GetSessionDbLocaleIndex());
             if (slotName.empty())
                 continue;
 
@@ -153,7 +153,8 @@ private:
         else
             headerIcon = Transmog::GetItemIcon(targetItem->GetEntry(), 30, 30, -18, 0);
 
-        AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, headerIcon + Transmog::GetSlotName(slot), MENU_MAIN, 0);
+        std::string const slotName = Transmog::GetSlotName(slot, session->GetSessionDbLocaleIndex());
+        AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, headerIcon + slotName, MENU_MAIN, 0);
 
         if (TransmogRules_IsArmorSlot(slot))
         {

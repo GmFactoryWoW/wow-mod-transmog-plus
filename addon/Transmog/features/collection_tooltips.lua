@@ -1,8 +1,9 @@
 local Transmog = _G.Transmog
+local L = Transmog.L
 local tonumber, hooksecurefunc = tonumber, hooksecurefunc
 
 local PREFIX = Transmog.prefix
-local STATUS_LINE = "|cfff471f5Appearance not collected|r"
+local STATUS_LINE = L["|cfff471f5Appearance not collected|r"]
 local STATUS_COLLECTED = 1
 local STATUS_UNCOLLECTED = 2
 local STATUS_INELIGIBLE = 3
