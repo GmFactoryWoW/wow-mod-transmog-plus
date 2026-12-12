@@ -18,6 +18,9 @@ Transmog:SetScript("OnEvent", function()
                 if Transmog.delayedLoad:IsVisible() then
                     twfdebug("Transmog addon loading retry in 5s.")
                 else
+                    local portraitUnit = UnitExists("npc") and "npc"
+                        or (UnitExists("target") and "target" or "player")
+                    SetPortraitTexture(TransmogFramePortrait, portraitUnit)
                     HideUIPanel(GossipFrame)
                     TransmogFrame:Show()
                 end
@@ -68,6 +71,7 @@ Transmog:SetScript("OnEvent", function()
 					if Transmog.delayedLoad:IsVisible() then
 						twfprint(L["Transmog is still loading, try again in a few seconds."])
 					else
+						SetPortraitTexture(TransmogFramePortrait, "player")
 						TransmogFrame:Show()
 					end
 					return

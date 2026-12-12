@@ -197,7 +197,7 @@ end
 
 function Transmog:OnForm(display, unlocked, phase, form, preview, name)
     table.insert(self.formList, {
-        id = display, unlocked = unlocked == 1, phase = phase, form = form, preview = preview, name = name,
+        id = display, unlocked = unlocked == 1, phase = phase, form = form, preview = preview, name = L[name],
     })
 end
 

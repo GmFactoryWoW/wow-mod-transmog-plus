@@ -3,9 +3,9 @@ local L = Transmog.L
 
 -- 3D previews in the Forms and Backpacks tiles (and the big model in the Forms tab).
 -- A 3.3.5 model frame shows a creature only once the client has it cached, and loads a model
--- file in the background, so a preview is re-set until the frame reports a model (GetModel),
--- then framed. The model sits on a layer above the tile's button: the button's background is
--- opaque, and anything on the tile frame itself draws under it.
+-- file in the background, so a preview is re-set until the frame reports a model (GetModel).
+-- A tile shows its model after the camera and lighting are applied. The model sits on a layer
+-- above the tile's button because the button's opaque background covers the tile frame.
 -- A locked look keeps its colours under a dim light, with a padlock in the tile's corner.
 
 local LIGHT = { 1, 0, 0, -0.707, -0.707, 0.7, 1.0, 1.0, 1.0, 0.8, 1.0, 1.0, 0.8 }
@@ -37,6 +37,13 @@ local function frameModel(model)
     end
 end
 
+local function revealModel(model)
+    frameModel(model)
+    if model.cameraKey then
+        model:SetAlpha(1)
+    end
+end
+
 local function load(model)
     if model.want.creature then
         model:SetCreature(model.want.creature)
@@ -52,37 +59,37 @@ loader.wait = 0
 loader.reported = {}
 loader:SetScript("OnUpdate", function(self, elapsed)
     self.wait = self.wait - elapsed
-    if self.wait > 0 then
-        return
+    local retry = self.wait <= 0
+    if retry then
+        self.wait = RETRY_EVERY
     end
-    self.wait = RETRY_EVERY
-    local left = false
+
     for model in pairs(self.pending) do
         if not model:IsVisible() or not model.want then
             self.pending[model] = nil
         elseif loaded(model) then
-            frameModel(model)
             self.pending[model] = nil
-        else
+            revealModel(model)
+        elseif retry then
             model.tries = model.tries + 1
             if model.tries > MAX_TRIES then
                 self.pending[model] = nil
+                local want = model.want
+                model.wantKey = nil
                 if model.onFail then
                     model.onFail(model)
                 end
                 if not self.reported.any then
                     self.reported.any = true
-                    local what = model.want.creature and (L["creature "] .. model.want.creature) or model.want.file
-                    local message = L.PreviewFailed
-                    DEFAULT_CHAT_FRAME:AddMessage(message:format(tostring(what)))
+                    local what = want.creature and (L["creature "] .. want.creature) or want.file
+                    DEFAULT_CHAT_FRAME:AddMessage(L.PreviewFailed:format(tostring(what)))
                 end
             else
                 load(model)
-                left = true
             end
         end
     end
-    if not left and not next(self.pending) then
+    if not next(self.pending) then
         self:Hide()
     end
 end)
@@ -109,8 +116,15 @@ function Transmog:ShowPreview(model, want, cameraKey, locked, onFail)
         load(model)
     end
     if loaded(model) then
-        frameModel(model)
+        loader.pending[model] = nil
+        revealModel(model)
     else
+        if cameraKey then
+            model:SetAlpha(0)
+        end
+        if not next(loader.pending) then
+            loader.wait = RETRY_EVERY
+        end
         loader.pending[model] = true
         loader:Show()
     end
@@ -120,6 +134,9 @@ function Transmog:ForgetPreview(model)
     model.want = nil
     model.wantKey = nil
     loader.pending[model] = nil
+    if model.cameraKey then
+        model:SetAlpha(1)
+    end
     if model.lock then
         model.lock:Hide()
     end
@@ -207,7 +224,7 @@ function Transmog:TileCameraCommand(args)
         end
     end
     for _, frame in pairs(self.ItemButtons) do
-        if frame.tileModel and frame.tileModel:IsVisible() then
+        if frame.tileModel and frame.tileModel:IsVisible() and loaded(frame.tileModel) then
             frameModel(frame.tileModel)
         end
     end

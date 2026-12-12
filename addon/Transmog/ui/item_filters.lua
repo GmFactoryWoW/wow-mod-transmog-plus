@@ -464,10 +464,16 @@ end
 
 -- Type and Sort buttons above the grid; their menus share one dropdown frame.
 local filterMenu
-local function openMenu(button, entries)
+local filterMenuButton
+local function toggleFilterMenu(button, entries)
     if not filterMenu then
         filterMenu = CreateFrame("Frame", "TransmogFilterMenu", UIParent, "UIDropDownMenuTemplate")
+    elseif UIDROPDOWNMENU_OPEN_MENU == filterMenu and DropDownList1:IsShown() then
+        CloseDropDownMenus()
+        if filterMenuButton == button then return end
     end
+
+    filterMenuButton = button
     EasyMenu(entries, filterMenu, button, 0, 0, "MENU")
 end
 
@@ -530,7 +536,7 @@ function TransmogFilters_OnTypeClick(button)
         end
     end
     PlaySound("igMainMenuOptionCheckBoxOn")
-    openMenu(button, entries)
+    toggleFilterMenu(button, entries)
 end
 
 function TransmogFilters_OnSortClick(button)
@@ -546,5 +552,5 @@ function TransmogFilters_OnSortClick(button)
         })
     end
     PlaySound("igMainMenuOptionCheckBoxOn")
-    openMenu(button, entries)
+    toggleFilterMenu(button, entries)
 end

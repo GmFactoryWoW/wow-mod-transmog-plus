@@ -156,6 +156,21 @@ bool Transmog::HasFormLooks(Player const* player) const
     }
 }
 
+std::string_view Transmog::FormEntry::GetName(LocaleConstant locale) const
+{
+    if (locale != DEFAULT_LOCALE && previewCreature)
+    {
+        if (CreatureLocale const* localizedCreature = sObjectMgr->GetCreatureLocale(previewCreature))
+        {
+            std::string_view const localizedName = ObjectMgr::GetLocaleString(localizedCreature->Name, locale);
+            if (!localizedName.empty())
+                return localizedName;
+        }
+    }
+
+    return name;
+}
+
 void Transmog::LoadForms()
 {
     forms.clear();
@@ -484,7 +499,7 @@ void Transmog::AnnounceSpellFormUnlocks(Player* player, uint32 spellId)
         if (!announced.insert(entry.displayId).second)
             continue;
 
-        ChatHandler(session).PSendSysMessage("|cffff80ff[{}]|r {}", entry.name,
+        ChatHandler(session).PSendSysMessage("|cffff80ff[{}]|r {}", entry.GetName(session->GetSessionDbLocaleIndex()),
             GetUnlockMessage(session, LANG_TRANSMOG_FORM_LOOK_UNLOCKED));
     }
     if (!announced.empty())

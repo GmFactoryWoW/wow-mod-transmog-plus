@@ -4,7 +4,7 @@
 ## Version: 1.15.9
 ## Notes: Transmog UI, ported from CMaNGOS to AzerothCore mod-transmog-plus. With the Journal addon it is also the Journal's Appearances tab.
 ## Notes-frFR: Interface de transmogrification pour AzerothCore. Avec Journal, elle ajoute un onglet Apparences.
-## OptionalDeps: Journal, DragonUI
+## OptionalDeps: Journal
 ## SavedVariables: transmogSetBonusTiers
 ## SavedVariablesPerCharacter: transmogOutfits, transmogOutfitsSynced
 core\bootstrap.lua
@@ -40,5 +40,4 @@ ui\animations.lua
 core\event_handlers.lua
 transmog.xml
 ui\journal_tab.lua
-ui\dragonui_skin.lua
-ui\stock_skin.lua
+ui\appearance_skin.lua

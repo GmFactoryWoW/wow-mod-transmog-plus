@@ -225,6 +225,8 @@ public:
         uint8 unlockPhase = 0;      // individual progression phase that unlocks it; 0 = from the start
         uint32 unlockSpell = 0;     // and a spell the character has to know; 0 = none
         uint32 previewCreature = 0; // creature_template entry using the display, for the addon preview
+
+        std::string_view GetName(LocaleConstant locale) const;
     };
     // Loaded at startup, read-only afterwards.
     std::vector<FormEntry> forms;

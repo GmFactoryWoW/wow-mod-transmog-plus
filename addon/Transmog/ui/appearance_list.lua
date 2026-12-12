@@ -158,7 +158,7 @@ function Transmog:prepareAvailableTransmogs(slot, itemClass)
         table.insert(self.availableTransmogItems[slot][itemClass], 1, {
             ['id'] = Transmog.HIDDEN_ITEM_ID,
             ['reset'] = false,
-            ['name'] = "Hidden " .. slotLabel,
+            ['name'] = L["Hidden %s"]:format(slotLabel),
             ['link'] = nil,
             ['quality'] = 0,
             ['t1'] = nil,

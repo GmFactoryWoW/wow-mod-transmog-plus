@@ -94,9 +94,7 @@ it collects appearances the retail way (see below) and ships a migration from mo
   the transmog window is also the Journal's **Appearances** tab, beside its dungeons, mounts and
   pets. It opens there the way `/transmog` does, so it needs `Transmog.OpenAnywhere = 1`; with it
   off the tab says to visit a Transmogrifier.
-- With [DragonUI](https://github.com/EvilTactician/wow-addon-DragonUI) installed, the transmog
-  window takes DragonUI's retail look (bronze frame, marble panes, red buttons) instead of
-  its own art.
+- The transmog window uses its original frame, portrait, tabs, and appearance tiles.
 - Preview tiles frame the part of the body the slot covers; weapon tiles zoom on the hand
   holding the weapon. If a race frames badly, `/transmog camera <depth> <side> <height>
   [rotation]` nudges the selected slot's tiles for the session (`/transmog camera reset` undoes
@@ -117,7 +115,9 @@ This module includes a WoW 3.3.5a client addon in the `addon/` directory. It pro
 visual transmog interface with 3D item preview. If the addon is not installed, the standard
 gossip menu is used as a fallback.
 
-![Addon UI](docs/addon_preview.png)
+![Original addon artwork](docs/addon_preview.png)
+
+The screenshot shows the original artwork. The current version adds tabs and filters to this layout.
 
 ## Requirements
 

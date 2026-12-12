@@ -590,6 +590,7 @@ namespace TransmogAddon
                 if (CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(entry.previewCreature))
                     player->GetSession()->SendPacket(&creature->queryData);
 
+        LocaleConstant const locale = player->GetSession()->GetSessionDbLocaleIndex();
         SendToClient(player, "Forms:start:" + std::to_string(sTransmog->GetProgressionPhase(player)));
         for (Transmog::FormEntry const& entry : sTransmog->forms)
         {
@@ -599,8 +600,14 @@ namespace TransmogAddon
             std::string line = "Form:" + std::to_string(entry.displayId) + ":"
                 + (sTransmog->IsFormUnlocked(player, entry) ? "1" : "0") + ":"
                 + std::to_string(entry.unlockPhase) + ":" + Transmog::FormKindName(entry.kind) + ":"
-                + std::to_string(entry.previewCreature) + ":" + entry.name;
-            SendToClient(player, line.substr(0, MAX_PAYLOAD));
+                + std::to_string(entry.previewCreature) + ":" + std::string(entry.GetName(locale));
+
+            // End at a UTF-8 character boundary when a localised name exceeds the message limit.
+            size_t length = std::min(line.size(), MAX_PAYLOAD);
+            while (length < line.size() && (static_cast<unsigned char>(line[length]) & 0xC0) == 0x80)
+                --length;
+
+            SendToClient(player, line.substr(0, length));
             if (entry.unlockSpell)
                 SendToClient(player, "FormSpell:" + std::to_string(entry.displayId) + ":" + std::to_string(entry.unlockSpell));
         }

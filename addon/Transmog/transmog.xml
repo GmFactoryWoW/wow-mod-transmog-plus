@@ -1,7 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
 
     <GameTooltip name="FashionTooltip" inherits="GameTooltipTemplate" parent="UIParent" hidden="true"/>
-    <Frame name="TransmogFrameLookTemplate" virtual="true" framestrata="HIGH">
+    <Frame name="TransmogFrameLookTemplate" virtual="true">
         <Size>
             <AbsDimension x="90" y="110"/>
         </Size>
@@ -502,7 +502,9 @@
             </OnDragStop>
         </Scripts>
     </Frame>
-    <Frame name="TransmogFrame" hidden="true" toplevel="true" parent="UIParent" movable="true" enableMouse="true">
+    <!-- Use the dialog strata above high-strata paper-doll icons. Previews inherit it. -->
+    <Frame name="TransmogFrame" frameStrata="DIALOG" hidden="true" toplevel="true" parent="UIParent"
+           movable="true" enableMouse="true">
         <Size>
             <AbsDimension x="750" y="506"/>
         </Size>
@@ -555,6 +557,18 @@
                 </Texture>
             </Layer>
             <Layer level="ARTWORK">
+                <Texture name="$parentPortrait">
+                    <Size>
+                        <AbsDimension x="60" y="60"/>
+                    </Size>
+                    <Anchors>
+                        <Anchor point="TOPLEFT">
+                            <Offset>
+                                <AbsDimension x="7" y="-6"/>
+                            </Offset>
+                        </Anchor>
+                    </Anchors>
+                </Texture>
                 <Texture name="$parentSplash" file="Interface\AddOns\Transmog\assets\splash">
                     <Size>
                         <AbsDimension x="512" y="512"/>

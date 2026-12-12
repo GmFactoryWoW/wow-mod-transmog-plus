@@ -7,6 +7,46 @@ local MAX_PIECES_PER_SET = 10
 local SET_BUTTON_HEIGHT = 48
 local setNames = Transmog.SetNames or {}
 
+local locale = GetLocale()
+local useEnglishItemNames = locale == "enUS" or locale == "enGB"
+
+local function refreshPieceAppearance(button)
+    local piece = button.piece
+    local name, _, quality, _, _, _, _, _, _, icon = GetItemInfo(piece.id)
+    local label = name or (useEnglishItemNames and piece.name) or (L["Item #"] .. piece.id)
+    local _, _, _, color = GetItemQualityColor(quality or piece.quality or 1)
+    button.nameText:SetText((color or "|cffffffff") .. label .. "|r")
+    button.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    button.needsItemInfo = not (name and icon)
+
+    if name and button.previewPending then
+        button.previewPending = nil
+        TransmogFramePlayerModel:TryOn(piece.id)
+    end
+    return button.needsItemInfo
+end
+
+-- Cache arrivals update the visible rows without reselecting or staging the set.
+local function watchSetPieceInfo(detail, buttons)
+    local started = GetTime()
+    local nextCheck = started + 0.2
+    detail:SetScript("OnUpdate", function(frame)
+        local now = GetTime()
+        if now < nextCheck then return end
+        nextCheck = now + 0.2
+
+        local waiting = false
+        for _, button in ipairs(buttons) do
+            if button.needsItemInfo then
+                waiting = refreshPieceAppearance(button) or waiting
+            end
+        end
+        if not waiting or now - started >= 10 then
+            frame:SetScript("OnUpdate", nil)
+        end
+    end)
+end
+
 local function displayName(set)
     return setNames[set.name] or set.name or ""
 end
@@ -214,10 +254,16 @@ function Transmog:PreviewSetOnModel(set)
     end
 
     -- Try on the previewed set pieces
-    for _, p in ipairs(set.pieces) do
+    for index, p in ipairs(set.pieces) do
         if previewSetSlots[p.slot] == p.id then
-            self:cacheItem(p.id)
-            TransmogFramePlayerModel:TryOn(p.id)
+            if GetItemInfo(p.id) then
+                TransmogFramePlayerModel:TryOn(p.id)
+            else
+                local row = self.pieceButtons and self.pieceButtons[index]
+                if row and row.piece == p then
+                    row.previewPending = true
+                end
+            end
         end
     end
 end
@@ -427,11 +473,7 @@ function Transmog:InitSetsView()
     listContainer:SetWidth(200)
     listContainer:SetHeight(348)
     listContainer:SetFrameLevel(frame:GetFrameLevel() + 1)
-    -- DragonUI's marble inset when DragonUI is loaded (ui/dragonui_skin.lua), else a stock
-    -- options box (ui/stock_skin.lua).
-    if not Transmog.SkinInset(listContainer) then
-        Transmog.StockInset(listContainer)
-    end
+    Transmog.StyleSetInset(listContainer)
     listContainer:EnableMouseWheel(true)
     listContainer:SetScript("OnMouseWheel", function(self, delta)
         local bar = TransmogSetScrollFrameScrollBar
@@ -455,7 +497,6 @@ function Transmog:InitSetsView()
             bar:SetValue(bar:GetValue() - delta * SET_BUTTON_HEIGHT)
         end
     end)
-    Transmog.SkinScrollBar(scrollFrame, listContainer)
     self.scrollFrame = scrollFrame
 
     -- Set List Buttons
@@ -474,15 +515,11 @@ function Transmog:InitSetsView()
             end
         end)
 
-        -- Row Background texture (using standard WHITE8X8 solid color texture). The stock box
-        -- has none: its rows sit straight on it, as stock lists do.
-        if not Transmog.stockLook then
-            local bg = btn:CreateTexture(nil, "BACKGROUND")
-            bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-            bg:SetVertexColor(0.08, 0.10, 0.15, 0.5)
-            bg:SetAllPoints(btn)
-            btn.bg = bg
-        end
+        local bg = btn:CreateTexture(nil, "BACKGROUND")
+        bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bg:SetVertexColor(0.08, 0.10, 0.15, 0.5)
+        bg:SetAllPoints(btn)
+        btn.bg = bg
 
         -- Highlight texture on hover
         local hl = btn:CreateTexture(nil, "HIGHLIGHT")
@@ -548,11 +585,7 @@ function Transmog:InitSetsView()
     detail:SetWidth(250)
     detail:SetHeight(348)
     detail:SetFrameLevel(frame:GetFrameLevel() + 1)
-    -- DragonUI's marble inset when DragonUI is loaded (ui/dragonui_skin.lua), else a stock
-    -- options box (ui/stock_skin.lua).
-    if not Transmog.SkinInset(detail) then
-        Transmog.StockInset(detail)
-    end
+    Transmog.StyleSetInset(detail)
     self.detailFrame = detail
     _G["TransmogSetDetailFrame"] = detail
 
@@ -590,10 +623,6 @@ function Transmog:InitSetsView()
     sep:SetHeight(1)
     sep:SetTexture("Interface\\Buttons\\WHITE8X8")
     sep:SetVertexColor(0.35, 0.35, 0.45, 0.8)
-    -- Stock panes have no drawn rule; the gap above the pieces does it.
-    if self.stockLook then
-        sep:Hide()
-    end
     self.detailSep = sep
 
     -- Pieces container & buttons
@@ -637,6 +666,9 @@ function Transmog:InitSetsView()
             if self.itemID then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetHyperlink("item:" .. self.itemID .. ":0:0:0")
+                if self.needsItemInfo and refreshPieceAppearance(self) and not detail:GetScript("OnUpdate") then
+                    watchSetPieceInfo(detail, Transmog.pieceButtons)
+                end
                 if self.isCollected then
                     GameTooltip:AddLine(L["|cff00ff00Collected|r"])
                 else
@@ -779,6 +811,8 @@ end
 
 -- Clears the right-hand set detail view.
 function Transmog:ClearSetDetail()
+    self.selectedSet = nil
+    if self.detailFrame then self.detailFrame:SetScript("OnUpdate", nil) end
     if self.detailTitle then self.detailTitle:SetText("") end
     if self.detailSubtitle then self.detailSubtitle:SetText("") end
     if self.detailProgress then self.detailProgress:SetText("") end
@@ -805,7 +839,12 @@ function Transmog:SelectSet(set)
     if self.detailSubtitle then
         local subInfo = ""
         if set.class and set.class ~= "ALL" then
-            subInfo = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[set.class] or set.class
+            local classes = {}
+            local localized = LOCALIZED_CLASS_NAMES_MALE or {}
+            for class in set.class:gmatch("[^,%s]+") do
+                classes[#classes + 1] = localized[class] or class
+            end
+            subInfo = table.concat(classes, " / ")
         end
         if set.subtitle and set.subtitle ~= "" and set.subtitle ~= set.class then
             if subInfo ~= "" then
@@ -836,27 +875,17 @@ function Transmog:SelectSet(set)
     end
 
     -- Populate piece rows
+    local waitingForItems = false
     for i = 1, MAX_PIECES_PER_SET do
         local pBtn = self.pieceButtons and self.pieceButtons[i]
         if pBtn then
             if set.pieces and i <= #set.pieces then
                 local piece = set.pieces[i]
+                pBtn.piece = piece
                 pBtn.itemID = piece.id
-
+                pBtn.previewPending = nil
                 self:cacheItem(piece.id)
-                local itemName, _, quality, _, _, _, _, _, _, tex = GetItemInfo(piece.id)
-
-                if not itemName then
-                    itemName = piece.name or (L["Item "] .. piece.id)
-                end
-                if not quality then
-                    quality = piece.quality or 1
-                end
-
-                local _, _, _, colorCode = GetItemQualityColor(quality)
-                pBtn.nameText:SetText((colorCode or "|cffffffff") .. itemName .. "|r")
-
-                pBtn.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+                waitingForItems = refreshPieceAppearance(pBtn) or waitingForItems
 
                 local isCollected = self:IsItemCollected(piece.id)
                 pBtn.isCollected = isCollected
@@ -870,8 +899,11 @@ function Transmog:SelectSet(set)
 
                 pBtn:Show()
             else
+                pBtn.piece = nil
                 pBtn.itemID = nil
                 pBtn.isCollected = nil
+                pBtn.previewPending = nil
+                pBtn.needsItemInfo = nil
                 pBtn:Hide()
             end
         end
@@ -880,6 +912,11 @@ function Transmog:SelectSet(set)
     -- Ensure detail frame is visible
     if self.detailFrame then
         self.detailFrame:Show()
+        if waitingForItems then
+            watchSetPieceInfo(self.detailFrame, self.pieceButtons)
+        else
+            self.detailFrame:SetScript("OnUpdate", nil)
+        end
     end
 
     -- Automatically stage collected, compatible pieces for equipped gear
