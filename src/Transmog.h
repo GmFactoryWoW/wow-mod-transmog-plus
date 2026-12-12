@@ -42,6 +42,14 @@ enum class TransmogApplyResult : uint8
     NotEnoughMoney
 };
 
+enum class CosmeticUnlockResult : uint8
+{
+    Unavailable,
+    Success,
+    NotEnoughItems,
+    AlreadyUnlocked
+};
+
 enum MenuId : uint32
 {
     MENU_MAIN = 1000,
@@ -102,6 +110,13 @@ public:
 
     bool Enable;
     uint32 PriceCopper;
+    uint32 CosmeticPriceCopper;
+    uint32 CosmeticUnlockItem = 0;
+    uint32 CosmeticUnlockQuantity = 0;
+    bool HasFormUnlockStorage = false;
+    std::vector<uint16> FindCosmeticUnlockPayment(Player const* player) const;
+    void CommitCosmeticUnlockPayment(Player* player, std::vector<uint16> const& payment,
+        CharacterDatabaseTransaction trans) const;
     std::set<uint32> Allowed;
     std::set<uint32> NotAllowed;
 
@@ -177,11 +192,12 @@ public:
     bool IsBackpackUnlocked(ObjectGuid guid, uint32 id) const;
     uint32 GetChosenBackpack(ObjectGuid guid) const;
     // Returns true when the backpack is new to the character.
-    bool UnlockBackpack(Player* player, uint32 id, bool announce);
+    bool UnlockBackpack(Player* player, uint32 id, bool announce, CharacterDatabaseTransaction trans = nullptr);
+    CosmeticUnlockResult BuyBackpackUnlock(Player* player, uint32 id);
     uint8 GetProgressionPhase(Player const* player) const;
     void SyncPhaseUnlocks(Player* player, bool announce);
     // 0 takes the backpack off.
-    TransmogApplyResult ApplyBackpack(Player* player, uint32 id);
+    TransmogApplyResult ApplyBackpack(Player* player, uint32 id, bool charge = true);
     bool CanShowBackpack(Player const* player) const;
     void ShowBackpack(Player* player);
     bool IsBackpackShown(Player const* player) const;
@@ -191,20 +207,14 @@ public:
 
     // Druid form looks, shaman totem looks and warlock demon looks (TransmogForms.cpp): one choice
     // per form, totem element or demon, unlocked by individual progression phase, and some also by
-    // knowing a spell (mod_transmog_plus_form_spells: a mount that brings its form look along). A totem element
-    // or a demon is a form kind like any other; only how the look goes on differs. The looks
-    // themselves come from look packs, modules of their own (mod-retail-druid-forms,
-    // mod-retail-shaman-totems, mod-retail-warlock-pets) that fill mod_transmog_plus_forms:
-    // without a class's pack there is nothing to pick and no tab.
+    // knowing a spell (mod_transmog_plus_form_spells: a mount that brings its form look along).
+    // A totem element or demon is a form kind. The catalog is stored in mod_transmog_plus_forms.
     bool FormsEnable;
     bool TotemsEnable;
     bool DemonsEnable;
     // A druid with the same look picked for Travel and Aquatic Form changes between the two for
     // free on entering and leaving water (Transmog.Forms.WaterSwap).
     bool FormsWaterSwap;
-    bool hasDruidLooks = false;
-    bool hasTotemLooks = false;
-    bool hasDemonLooks = false;
 
     // Stored in mod_transmog_plus_form_choice: add new kinds at the end.
     enum FormKind : uint8
@@ -222,7 +232,7 @@ public:
         uint32 displayId = 0;
         FormKind kind = FORM_KIND_NONE;
         std::string name;
-        uint8 unlockPhase = 0;      // individual progression phase that unlocks it; 0 = from the start
+        uint8 unlockPhase = 0;      // optional individual progression phase requirement
         uint32 unlockSpell = 0;     // and a spell the character has to know; 0 = none
         uint32 previewCreature = 0; // creature_template entry using the display, for the addon preview
 
@@ -241,14 +251,14 @@ public:
     static uint8 FormKindClass(FormKind kind);
     // The class's looks are switched on (Transmog.Forms/Totems/Demons.Enable).
     bool FormClassEnabled(uint8 playerClass) const;
-    // The player's class has looks to pick (its pack is installed), and they're switched on.
-    bool HasFormLooks(Player const* player) const;
     void LoadForms();
     // A look can be in more than one form's list (an otter for Travel and Aquatic Form).
     FormEntry const* GetForm(uint32 displayId, FormKind kind) const;
+    uint32 GetDefaultFormPreview(Player* player, FormKind kind) const;
     void LoadPlayerForms(ObjectGuid guid);
     void UnloadPlayerForms(ObjectGuid guid);
     bool IsFormUnlocked(Player const* player, FormEntry const& entry) const;
+    CosmeticUnlockResult BuyFormUnlock(Player* player, FormKind kind, uint32 displayId);
     uint32 GetChosenForm(ObjectGuid guid, FormKind kind) const;
     // displayId 0 goes back to the default look.
     TransmogApplyResult ApplyForm(Player* player, FormKind kind, uint32 displayId);
@@ -304,7 +314,8 @@ public:
     // The temporary-enchant half; only "hide enchant" changes it.
     uint16 GetVisibleTempEnchantForSlot(Player const* player, uint8 slot, Item const* item) const;
 
-    uint32 GetAppearanceCost(uint32 fakeEntry) const;
+    uint32 GetAppearanceCost(ItemTemplate const& target, uint32 fakeEntry) const;
+    uint32 GetCosmeticCost(uint32 id) const;
     // Gossip and addon adapters use one server-side mutation path.
     TransmogApplyResult ApplyAppearance(Player* player, uint8 slot, uint32 fakeEntry);
 

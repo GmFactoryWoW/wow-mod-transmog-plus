@@ -424,14 +424,36 @@ function Transmog_revert()
     for slot, enchant in pairs(Transmog.illusionStatusFromServer) do
         Transmog.illusionStatusToServer[slot] = enchant
     end
+    Transmog.backpackPending = nil
+    Transmog.lockedBackpackPreview = nil
     Transmog:HidePlayerItemsAnimation()
 
     Transmog:Reset()
     Transmog:calculateCost(0)
 end
 
+local function hasTransmogsToRemove(self)
+    for _, slot in pairs(self.inventorySlots) do
+        if (self.transmogStatusToServer[slot] or 0) ~= 0 then return true end
+    end
+    for _, enchant in pairs(self.illusionStatusToServer) do
+        if enchant ~= 0 then return true end
+    end
+    return false
+end
+
+function Transmog:UpdateRemoveAllButton()
+    if hasTransmogsToRemove(self) then
+        TransmogFrameRemoveAll:Enable()
+    else
+        TransmogFrameRemoveAll:Disable()
+    end
+end
+
 -- Stages a reset on every transmogged slot and illusion; Apply sends it, like right-clicking each slot.
 function Transmog_RemoveAll()
+    if not hasTransmogsToRemove(Transmog) then return end
+
     local staged = false
     for slotName, InventorySlotId in pairs(Transmog.inventorySlots) do
         if (Transmog.transmogStatusToServer[InventorySlotId] or 0) ~= 0 and Transmog_Try(0, slotName, 'newReset') then

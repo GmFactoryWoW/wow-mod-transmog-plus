@@ -150,7 +150,7 @@ uint32 Transmog::GetChosenBackpack(ObjectGuid guid) const
     return it == playerStates.end() ? 0 : it->second->chosen;
 }
 
-bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce)
+bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce, CharacterDatabaseTransaction trans)
 {
     BackpackEntry const* entry = GetBackpack(id);
     if (!entry)
@@ -164,7 +164,12 @@ bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce)
             return false;
     }
 
-    CharacterDatabase.Execute("REPLACE INTO mod_transmog_plus_backpack_unlocks (Owner, BackpackId) VALUES ({}, {})", guid.GetCounter(), id);
+    if (trans)
+        trans->Append("INSERT IGNORE INTO mod_transmog_plus_backpack_unlocks (Owner, BackpackId) VALUES ({}, {})",
+            guid.GetCounter(), id);
+    else
+        CharacterDatabase.Execute("REPLACE INTO mod_transmog_plus_backpack_unlocks (Owner, BackpackId) VALUES ({}, {})",
+            guid.GetCounter(), id);
 
     if (announce)
     {
@@ -174,6 +179,26 @@ bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce)
         TransmogAddon::SendBackpackUnlocked(player, id);
     }
     return true;
+}
+
+CosmeticUnlockResult Transmog::BuyBackpackUnlock(Player* player, uint32 id)
+{
+    if (!BackpacksEnable || !CosmeticUnlockItem || !GetBackpack(id))
+        return CosmeticUnlockResult::Unavailable;
+
+    if (IsBackpackUnlocked(player->GetGUID(), id))
+        return CosmeticUnlockResult::AlreadyUnlocked;
+
+    auto payment = FindCosmeticUnlockPayment(player);
+    if (payment.empty())
+        return CosmeticUnlockResult::NotEnoughItems;
+
+    auto trans = CharacterDatabase.BeginTransaction();
+    if (!UnlockBackpack(player, id, false, trans))
+        return CosmeticUnlockResult::Unavailable;
+
+    CommitCosmeticUnlockPayment(player, payment, trans);
+    return CosmeticUnlockResult::Success;
 }
 
 // The highest individual progression phase this character has cleared.
@@ -197,12 +222,13 @@ void Transmog::SyncPhaseUnlocks(Player* player, bool announce)
             UnlockBackpack(player, entry.id, announce);
 }
 
-TransmogApplyResult Transmog::ApplyBackpack(Player* player, uint32 id)
+TransmogApplyResult Transmog::ApplyBackpack(Player* player, uint32 id, bool charge)
 {
     ObjectGuid guid = player->GetGUID();
     if (id && (!GetBackpack(id) || !IsBackpackUnlocked(guid, id)))
         return TransmogApplyResult::InvalidAppearance;
 
+    uint32 const cost = charge ? GetCosmeticCost(id) : 0;
     {
         std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
         auto it = playerStates.find(guid);
@@ -210,8 +236,14 @@ TransmogApplyResult Transmog::ApplyBackpack(Player* player, uint32 id)
             return TransmogApplyResult::InvalidAppearance;
         if (it->second->chosen == id)
             return TransmogApplyResult::AlreadyApplied;
+        if (cost && !player->HasEnoughMoney(cost))
+            return TransmogApplyResult::NotEnoughMoney;
+
         it->second->chosen = id;
     }
+
+    if (cost)
+        player->ModifyMoney(-static_cast<int32>(cost), false);
 
     if (id)
         CharacterDatabase.Execute("REPLACE INTO mod_transmog_plus_backpack_choice (Owner, BackpackId) VALUES ({}, {})", guid.GetCounter(), id);
@@ -471,7 +503,7 @@ public:
             return true;
         }
 
-        sTransmog->ApplyBackpack(player, entry->id);
+        sTransmog->ApplyBackpack(player, entry->id, false);
         TransmogAddon::SendBackpackStatus(player);
         player->DestroyItemCount(item->GetEntry(), 1, true);
         return true;

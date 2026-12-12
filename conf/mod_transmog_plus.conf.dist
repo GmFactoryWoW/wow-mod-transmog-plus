@@ -12,8 +12,31 @@
 #        Default:     1
 #
 #    Transmog.PriceCopper
-#        Description: Flat copper cost per transmogrified slot.
+#        Description: Minimum copper cost per equipment appearance. The equipped item's merchant
+#                     sell price applies when it is higher. Hiding or resetting an appearance is free.
+#        Default:     10000 (1 Gold)
+#
+#    Transmog.CosmeticPriceCopper
+#        Description: Flat copper cost to apply an illusion, backpack, form, totem or demon appearance.
 #        Default:     1000 (10 Silver)
+#
+#    Transmog.CosmeticUnlockCurrency.Enable
+#        Description: Allows characters to buy locked backpack, form, totem and demon appearances with an item.
+#                     Each purchase unlocks the appearance for that character. Applying it uses CosmeticPriceCopper.
+#                     Looks without a progression, spell or item unlock can only be purchased.
+#                     The purchase option is disabled if the item is invalid, the quantity is zero,
+#                     or the forms character SQL has not been imported.
+#        Default:     0
+#
+#    Transmog.CosmeticUnlockCurrency.ItemID
+#        Description: Entry of the existing item used as currency. Payment uses items carried in bags,
+#                     the keyring or the currency tab.
+#        Default:     0 (unconfigured)
+#
+#    Transmog.CosmeticUnlockCurrency.Quantity
+#        Description: Number of currency items consumed per unlock.
+#        Range:       1 to 4294967295. Zero disables purchases.
+#        Default:     1
 #
 #    Transmog.Allowed
 #        Description: A list of item entries that are allowed for transmogrification (skips quality and CanUseItem check)
@@ -27,7 +50,11 @@
 #
 
 Transmog.Enable = 1
-Transmog.PriceCopper = 1000
+Transmog.PriceCopper = 10000
+Transmog.CosmeticPriceCopper = 1000
+Transmog.CosmeticUnlockCurrency.Enable = 0
+Transmog.CosmeticUnlockCurrency.ItemID = 0
+Transmog.CosmeticUnlockCurrency.Quantity = 1
 Transmog.Allowed = ""
 Transmog.NotAllowed = ""
 
@@ -205,7 +232,7 @@ Transmog.OpenAnywhere = 1
 #        Description: Collect weapon enchant visuals (illusions) and show a chosen one on the main
 #                     hand or off hand weapon. An illusion unlocks for the account when you enchant
 #                     a weapon, or have an enchanted weapon equipped, in your bags or in the bank.
-#                     Applying one costs Transmog.PriceCopper; removing or hiding the glow is free.
+#                     Applying one costs Transmog.CosmeticPriceCopper. Removing or hiding the glow is free.
 #        Default:     1
 #
 
@@ -285,13 +312,10 @@ Transmog.Backpacks.Mail.Subject = "Something for your back"
 #
 #    Transmog.Forms.Enable
 #        Description: Druids pick a look for each shapeshift form (bear, cat, travel, aquatic,
-#                     flight, moonkin, tree) from the Forms tab. The looks come from a look pack,
-#                     a module of its own with its client patch (mod-retail-druid-forms, patch-R):
-#                     without one installed there are no looks and no Forms tab, whatever this
-#                     says. Looks unlock per individual progression phase cleared (the phase
-#                     quests are Transmog.Backpacks.PhaseQuestBase + n). The list is the world
-#                     table mod_transmog_plus_forms.
-#        Default:     1 - (Enabled when a pack is installed)
+#                     flight, moonkin, tree) from the Forms tab. The module supplies the catalog
+#                     and the client patch supplies the models. Looks unlock per individual
+#                     progression phase cleared (Transmog.Backpacks.PhaseQuestBase + n).
+#        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 #
 
@@ -314,13 +338,10 @@ Transmog.Forms.WaterSwap = 1
 #
 #    Transmog.Totems.Enable
 #        Description: Shamans pick a look for each totem element (fire, earth, water, air) from
-#                     the Totems tab: the client's own race totems, and retail totem models. The
-#                     looks come from a look pack, a module of its own with its client patch
-#                     (mod-retail-shaman-totems, patch-V): without one installed there are no
-#                     looks and no Totems tab, whatever this says. Looks unlock per individual
-#                     progression phase cleared, like the druid forms, and share their table
-#                     (mod_transmog_plus_forms).
-#        Default:     1 - (Enabled when a pack is installed)
+#                     the Totems tab. The module supplies the catalog and the client patch
+#                     supplies the additional models. Bundled totem looks start locked and can be purchased
+#                     if Transmog.CosmeticUnlockCurrency.Enable is active.
+#        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 #
 
@@ -331,12 +352,10 @@ Transmog.Totems.Enable = 1
 #
 #    Transmog.Demons.Enable
 #        Description: Warlocks pick a look for each demon (imp, voidwalker, succubus, felhunter,
-#                     felguard, infernal, doomguard) from the Demons tab. The looks come from a
-#                     look pack, a module of its own (mod-retail-warlock-pets): without one
-#                     installed there are no looks and no Demons tab, whatever this says. Looks
-#                     unlock per individual progression phase cleared, like the druid forms, and
-#                     share their table (mod_transmog_plus_forms).
-#        Default:     1 - (Enabled when a pack is installed)
+#                     felguard, infernal, doomguard) from the Demons tab. The module supplies
+#                     the catalog and the client patch supplies the additional models. Looks
+#                     unlock per individual progression phase cleared, like the druid forms.
+#        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 #
 

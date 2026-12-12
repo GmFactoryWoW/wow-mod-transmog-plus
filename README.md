@@ -42,6 +42,11 @@ it collects appearances the retail way (see below) and ships a migration from mo
 - Illusions: weapon enchant glows unlock for the account when you enchant a weapon (or own an
   enchanted one) and can be shown on the main hand or off hand from the Illusions tab, or
   hidden altogether (`Transmog.Illusions.Enable`).
+- Equipment transmogrification uses the equipped item's merchant sell price, with
+  `Transmog.PriceCopper` as the minimum per slot. Hiding or resetting equipment is free.
+- Clicking an unlocked backpack, form, totem or demon look previews it and stages it for **Apply**.
+  Each non-default look costs the flat cosmetic rate (`Transmog.CosmeticPriceCopper`). Going back to the
+  default look or removing a backpack is free.
 - Backpacks: Blizzard's newer backpack cloaks, worn on the character's back from the Backpacks
   tab. Each character gets a letter with the Halfhill Farmer's Backpack (a chicken on a wicker
   pack) and unlocks one more backpack per individual progression phase cleared (Molten Core
@@ -49,36 +54,29 @@ it collects appearances the retail way (see below) and ships a migration from mo
   needs the realm's client patch, which carries the models and spells 90170-90178 (built with
   [wow-mod-visible-bags](https://github.com/buildthehomelab/wow-mod-visible-bags)); the list
   is the world table `mod_transmog_plus_backpacks` (`Transmog.Backpacks.*`).
-- Druid forms (optional, with a look pack): druids pick a look for each shapeshift form from
-  the Forms tab, like retail's barber shop. The classic looks are there from the start; each
-  individual progression phase cleared unlocks the next batch. A look goes on whenever the
+- Druid forms: druids pick a look for each shapeshift form from
+  the Forms tab, like retail's barber shop. Cosmetic looks start locked and follow their
+  assigned requirement or can be bought with the configured item. A look goes on whenever the
   form's normal model would, so transforms (costumes, Polymorph) still win
   (`Transmog.Forms.Enable`). A look can be in both the Travel and Aquatic Form lists (an
   otter): picked for both, the two forms swap for free on entering and leaving water, like
   retail's Travel Form (`Transmog.Forms.WaterSwap`).
-- Shaman totems (optional, with a look pack): shamans pick a look for each totem element (fire,
+- Shaman totems: shamans pick a look for each totem element (fire,
   earth, water, air) from the Totems tab, which takes the Forms tab's place for them. The look
   goes on when the totem is summoned, and everyone sees it (`Transmog.Totems.Enable`).
-- Warlock demons (optional, with a look pack): warlocks pick a look for each demon (imp,
+- Warlock demons: warlocks pick a look for each demon (imp,
   voidwalker, succubus, felhunter, felguard, infernal, doomguard) from the Demons tab. The look
   goes on whenever the demon is out, and everyone sees it; the demon's size on the ground, its
   reach and its abilities stay its own (`Transmog.Demons.Enable`).
-- Look packs: this module has the Forms, Totems and Demons tabs but ships no looks. They come from
-  packs, each a small module of its own with its world SQL and a client patch, installed next
-  to this one:
+- Bundled catalogs fill the world table `mod_transmog_plus_forms`. Each class's configuration
+  controls its tab. Keep the matching client assets for the custom models and display IDs.
+  The demon display IDs follow this realm's merged client patch, including the backported Darkglare.
 
-  | Pack | Looks | Client patch |
-  |---|---|---|
-  | [wow-mod-retail-druid-forms](https://github.com/buildthehomelab/wow-mod-retail-druid-forms) | 265 retail druid form looks | patch-R |
-  | [wow-mod-retail-shaman-totems](https://github.com/buildthehomelab/wow-mod-retail-shaman-totems) | 80 totem looks: the client's five race sets and 15 retail sets | patch-V |
-  | [wow-mod-retail-warlock-pets](https://github.com/buildthehomelab/wow-mod-retail-warlock-pets) | 74 demon looks, most on the Reforged client's own models | patch-Y |
-
-  A pack fills the world table `mod_transmog_plus_forms`. A class with no looks in it gets no
-  tab, so a realm without packs is plain transmog, with nothing else to switch off. The packs
-  are built with [wow-mod-retail-creatures](https://github.com/buildthehomelab/wow-mod-retail-creatures).
-  Upgrading from a version that shipped the looks itself: the rows stay in your database and
-  keep working; install the packs to keep them up to date, or run the packs' uninstall SQL to
-  drop them.
+  | Catalog by buildthehomelab | Looks |
+  |---|---|
+  | [wow-mod-retail-druid-forms](https://github.com/buildthehomelab/wow-mod-retail-druid-forms) | 269 druid forms, including four Claws of Shirvallah looks |
+  | [wow-mod-retail-shaman-totems](https://github.com/buildthehomelab/wow-mod-retail-shaman-totems) | 80 totem looks |
+  | [wow-mod-retail-warlock-pets](https://github.com/buildthehomelab/wow-mod-retail-warlock-pets) | 74 demon looks |
 - Looks that come with a spell: a row in the world table `mod_transmog_plus_form_spells`
   (`DisplayId`, `SpellId`) makes a look wait for that spell as well as its phase, so a mount can
   bring its form look along: [wow-mod-retail-pets](https://github.com/buildthehomelab/wow-mod-retail-pets)'
@@ -159,6 +157,20 @@ Addon installation (optional): copy the `addon/Transmog/` folder to your client'
 La commande `/transmog` ouvre aussi l’addon à distance si `Transmog.OpenAnywhere = 1`.
 Les titres du catalogue d’ensembles sont traduits. Les noms d’objets chargés en jeu et des
 apparences fournies par des packs tiers dépendent des traductions du client ou des packs.
+
+Sur une installation existante, réimportez dans la base world les SQL des
+[formes](data/sql/world/mod_transmog_plus_2026_10_08_forms.sql), des
+[totems](data/sql/world/mod_transmog_plus_2026_10_10_totems.sql) et des
+[démons](data/sql/world/mod_transmog_plus_2026_10_10_demons.sql).
+Les modules de collections séparés peuvent être retirés de la compilation après l’import.
+Le client doit conserver les correctifs qui fournissent les modèles et les affichages
+personnalisés.
+
+Pour vendre le déblocage des formes, totems, démons et sacs à dos, activez
+`Transmog.CosmeticUnlockCurrency.Enable` et renseignez `ItemID` et `Quantity` sous le même préfixe
+dans la configuration du serveur. Sur une installation existante, réimportez le
+[SQL des personnages pour les formes](data/sql/characters/mod_transmog_plus_2026_10_08_forms.sql)
+dans la base personnages pour créer la table des achats. Le déblocage est permanent par personnage.
 
 ## Migrating from mod-transmog
 

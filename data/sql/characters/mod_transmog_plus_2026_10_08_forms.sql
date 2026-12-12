@@ -6,3 +6,10 @@ CREATE TABLE IF NOT EXISTS `mod_transmog_plus_form_choice` (
     `DisplayId` int(10) unsigned NOT NULL,
     PRIMARY KEY (`Owner`, `Form`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Currency purchases are permanent per character. A display shared by two forms is one appearance.
+CREATE TABLE IF NOT EXISTS `mod_transmog_plus_form_unlocks` (
+    `Owner` int(10) unsigned NOT NULL,
+    `DisplayId` int(10) unsigned NOT NULL,
+    PRIMARY KEY (`Owner`, `DisplayId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

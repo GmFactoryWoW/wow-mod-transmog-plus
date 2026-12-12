@@ -19,7 +19,7 @@ namespace TransmogAddon
     // Backpacks: a newly unlocked one, and the character's current choice.
     void SendBackpackUnlocked(Player* player, uint32 backpackId);
     void SendBackpackStatus(Player* player);
-    // Druid form looks: a phase that opened new looks, and the character's choice per form.
+    // Form, totem and demon looks: unlocked appearances and the character's choices.
     void SendFormsUnlocked(Player* player, uint8 phase);
     void SendFormStatus(Player* player);
 

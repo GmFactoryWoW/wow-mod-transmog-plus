@@ -1,4 +1,5 @@
 #include "Transmog.h"
+#include "Bag.h"
 #include "StringFormat.h"
 #include <algorithm>
 
@@ -158,10 +159,59 @@ uint32 Transmog::GetVisibleEntryForSlot(Player const* player, uint8 slot, Item c
     return item->GetEntry();
 }
 
-// Hidden armor appearances use the sentinel and are always free.
-uint32 Transmog::GetAppearanceCost(uint32 fakeEntry) const
+uint32 Transmog::GetAppearanceCost(ItemTemplate const& target, uint32 fakeEntry) const
 {
-    return fakeEntry == HIDDEN_ITEM_ID ? 0 : PriceCopper;
+    if (!fakeEntry || fakeEntry == HIDDEN_ITEM_ID)
+        return 0;
+
+    return std::max(PriceCopper, target.SellPrice);
+}
+
+uint32 Transmog::GetCosmeticCost(uint32 id) const
+{
+    return id ? CosmeticPriceCopper : 0;
+}
+
+std::vector<uint16> Transmog::FindCosmeticUnlockPayment(Player const* player) const
+{
+    std::vector<uint16> payment;
+    uint32 remaining = CosmeticUnlockQuantity;
+    auto addStack = [&](Item const* item)
+    {
+        if (item && item->GetEntry() == CosmeticUnlockItem && !item->IsInTrade())
+        {
+            payment.push_back(item->GetPos());
+            remaining -= std::min(remaining, item->GetCount());
+        }
+    };
+
+    for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END && remaining; ++slot)
+        addStack(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+
+    for (uint8 slot = KEYRING_SLOT_START; slot < CURRENCYTOKEN_SLOT_END && remaining; ++slot)
+        addStack(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+
+    for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END && remaining; ++slot)
+        if (Bag const* bag = player->GetBagByPos(slot))
+            for (uint8 index = 0; index < bag->GetBagSize() && remaining; ++index)
+                addStack(bag->GetItemByPos(index));
+
+    if (remaining)
+        payment.clear();
+
+    return payment;
+}
+
+void Transmog::CommitCosmeticUnlockPayment(Player* player, std::vector<uint16> const& payment,
+    CharacterDatabaseTransaction trans) const
+{
+    uint32 remaining = CosmeticUnlockQuantity;
+    for (uint16 position : payment)
+        player->DestroyItemCount(player->GetItemByPos(position), remaining, true);
+
+    // Saving the payment and the unlock together keeps them consistent across a restart.
+    player->SaveInventoryAndGoldToDB(trans);
+    CharacterDatabase.CommitTransaction(trans);
 }
 
 // This is the single mutation path for validation, payment, persistence, and refresh.
@@ -200,7 +250,7 @@ TransmogApplyResult Transmog::ApplyAppearance(Player* player, uint8 slot, uint32
             return TransmogApplyResult::InvalidAppearance;
     }
 
-    uint32 cost = GetAppearanceCost(fakeEntry);
+    uint32 cost = GetAppearanceCost(*targetItem->GetTemplate(), fakeEntry);
     if (cost > 0 && !player->HasEnoughMoney(cost))
         return TransmogApplyResult::NotEnoughMoney;
 
@@ -305,7 +355,7 @@ TransmogApplyResult Transmog::ApplyIllusion(Player* player, uint8 slot, uint32 e
             return TransmogApplyResult::InvalidAppearance;
     }
 
-    uint32 cost = free ? 0 : PriceCopper;
+    uint32 cost = free ? 0 : GetCosmeticCost(enchantId);
     if (cost > 0 && !player->HasEnoughMoney(cost))
         return TransmogApplyResult::NotEnoughMoney;
 

@@ -31,11 +31,19 @@ namespace
     struct FormPlayerState
     {
         std::array<uint32, Transmog::FORM_KIND_COUNT> chosen{};
+        std::unordered_set<uint32> purchased;
         uint32 lastWaterSwap = 0; // getMSTime() of the last Travel/Aquatic swap tried
     };
 
     std::unordered_map<ObjectGuid, std::unique_ptr<FormPlayerState>> formStates;
     std::shared_mutex formStatesMutex;
+
+    bool HasPurchasedForm(ObjectGuid guid, uint32 displayId)
+    {
+        std::shared_lock lock(formStatesMutex);
+        auto it = formStates.find(guid);
+        return it != formStates.end() && it->second->purchased.contains(displayId);
+    }
 
     constexpr char const* FORM_KIND_NAMES[Transmog::FORM_KIND_COUNT] = {
         "bear", "cat", "travel", "aquatic", "flight", "moonkin", "tree",
@@ -64,6 +72,9 @@ namespace
 
     constexpr uint32 SPELL_TRAVEL_FORM = 783;
     constexpr uint32 SPELL_AQUATIC_FORM = 1066;
+    constexpr uint32 SPELL_SWIFT_FLIGHT_FORM = 40120;
+    // Must match the stock druid preview entries in the forms world SQL.
+    constexpr uint32 DRUID_PREVIEW_ENTRY_BASE = 9510000;
     // A swap that can't happen (Travel Form underwater in a cave is indoors) waits this long
     // before it's tried again, not every movement packet.
     constexpr uint32 WATER_SWAP_RETRY_MS = 1000;
@@ -71,7 +82,7 @@ namespace
     // Bots never pick a look, so they skip the queries and the hook.
     bool Tracked(Player* player)
     {
-        return sTransmog->Enable && sTransmog->HasFormLooks(player) && !Transmog_IsBotSession(player);
+        return sTransmog->Enable && sTransmog->FormClassEnabled(player->getClass()) && !Transmog_IsBotSession(player);
     }
 
     uint32 TotemSlotOf(Transmog::FormKind kind)
@@ -134,6 +145,42 @@ uint8 Transmog::FormKindClass(FormKind kind)
     return kind >= FORM_KIND_TOTEM_FIRE ? CLASS_SHAMAN : CLASS_DRUID;
 }
 
+uint32 Transmog::GetDefaultFormPreview(Player* player, FormKind kind) const
+{
+    switch (FormKindClass(kind))
+    {
+        case CLASS_WARLOCK:
+            for (DemonKind const& demon : DEMON_KINDS)
+                if (demon.kind == kind)
+                    return demon.entry;
+            return 0;
+        case CLASS_SHAMAN:
+        {
+            uint32 const display = sObjectMgr->GetModelForTotem(SummonSlot(TotemSlotOf(kind)), Races(player->getRace()));
+            FormEntry const* appearance = GetForm(display, kind);
+            return appearance ? appearance->previewCreature : 0;
+        }
+        case CLASS_DRUID:
+        {
+            constexpr ShapeshiftForm formsByKind[] = {
+                FORM_BEAR, FORM_CAT, FORM_TRAVEL, FORM_AQUA, FORM_FLIGHT, FORM_MOONKIN, FORM_TREE
+            };
+            ShapeshiftForm form = formsByKind[kind];
+            if (kind == FORM_KIND_FLIGHT && player->HasSpell(SPELL_SWIFT_FLIGHT_FORM))
+                form = FORM_FLIGHT_EPIC;
+
+            ShapeshiftForm const active = player->GetShapeshiftForm();
+            if (FormKindOf(active) == kind)
+                form = active;
+
+            uint32 const display = player->GetModelForForm(form, 0);
+            return display ? DRUID_PREVIEW_ENTRY_BASE + display : 0;
+        }
+        default:
+            return 0;
+    }
+}
+
 bool Transmog::FormClassEnabled(uint8 playerClass) const
 {
     switch (playerClass)
@@ -141,17 +188,6 @@ bool Transmog::FormClassEnabled(uint8 playerClass) const
         case CLASS_DRUID:   return FormsEnable;
         case CLASS_SHAMAN:  return TotemsEnable;
         case CLASS_WARLOCK: return DemonsEnable;
-        default:            return false;
-    }
-}
-
-bool Transmog::HasFormLooks(Player const* player) const
-{
-    switch (player->getClass())
-    {
-        case CLASS_DRUID:   return FormsEnable && hasDruidLooks;
-        case CLASS_SHAMAN:  return TotemsEnable && hasTotemLooks;
-        case CLASS_WARLOCK: return DemonsEnable && hasDemonLooks;
         default:            return false;
     }
 }
@@ -174,7 +210,6 @@ std::string_view Transmog::FormEntry::GetName(LocaleConstant locale) const
 void Transmog::LoadForms()
 {
     forms.clear();
-    hasDruidLooks = hasTotemLooks = hasDemonLooks = false;
     if (!FormsEnable && !TotemsEnable && !DemonsEnable)
         return;
 
@@ -183,7 +218,7 @@ void Transmog::LoadForms()
         "ORDER BY f.SortOrder, f.DisplayId");
     if (!result)
     {
-        LOG_INFO("module", "mod-transmog-plus: no druid form, shaman totem or warlock demon looks (no look pack installed)");
+        LOG_WARN("module", "mod-transmog-plus: no form, totem or demon looks found in mod_transmog_plus_forms");
         return;
     }
 
@@ -203,21 +238,19 @@ void Transmog::LoadForms()
             LOG_ERROR("module", "mod-transmog-plus: form look {} skipped, unknown form '{}'", entry.displayId, fields[1].Get<std::string>());
             continue;
         }
-        // Nobody could ever unlock it: its module's spell rows are missing.
+        // An invalid unlock spell makes the progression requirement impossible to meet.
         if (entry.unlockSpell && !sSpellMgr->GetSpellInfo(entry.unlockSpell))
         {
             LOG_ERROR("module", "mod-transmog-plus: form look {} skipped, its unlock spell {} doesn't exist", entry.displayId, entry.unlockSpell);
             continue;
         }
-        uint8 owner = FormKindClass(entry.kind);
-        if (!FormClassEnabled(owner))
+        if (!FormClassEnabled(FormKindClass(entry.kind)))
             continue;
-        (owner == CLASS_WARLOCK ? hasDemonLooks : owner == CLASS_SHAMAN ? hasTotemLooks : hasDruidLooks) = true;
+
         forms.push_back(std::move(entry));
     } while (result->NextRow());
 
-    LOG_INFO("module", "mod-transmog-plus: {} form, totem and demon looks loaded (druid forms: {}, shaman totems: {}, warlock demons: {})",
-        forms.size(), hasDruidLooks ? "yes" : "no pack", hasTotemLooks ? "yes" : "no pack", hasDemonLooks ? "yes" : "no pack");
+    LOG_INFO("module", "mod-transmog-plus: {} form, totem and demon looks loaded", forms.size());
 }
 
 Transmog::FormEntry const* Transmog::GetForm(uint32 displayId, FormKind kind) const
@@ -231,6 +264,17 @@ Transmog::FormEntry const* Transmog::GetForm(uint32 displayId, FormKind kind) co
 void Transmog::LoadPlayerForms(ObjectGuid guid)
 {
     auto state = std::make_unique<FormPlayerState>();
+    if (HasFormUnlockStorage)
+    {
+        if (QueryResult result = CharacterDatabase.Query(
+                "SELECT DisplayId FROM mod_transmog_plus_form_unlocks WHERE Owner = {}", guid.GetCounter()))
+        {
+            do
+                state->purchased.insert(result->Fetch()[0].Get<uint32>());
+            while (result->NextRow());
+        }
+    }
+
     if (QueryResult result = CharacterDatabase.Query("SELECT Form, DisplayId FROM mod_transmog_plus_form_choice WHERE Owner = {}", guid.GetCounter()))
     {
         do
@@ -238,8 +282,17 @@ void Transmog::LoadPlayerForms(ObjectGuid guid)
             Field* fields = result->Fetch();
             uint8 kind = fields[0].Get<uint8>();
             // A look removed from the table, or moved to another form, falls back to the default.
-            if (kind < FORM_KIND_COUNT && GetForm(fields[1].Get<uint32>(), FormKind(kind)))
-                state->chosen[kind] = fields[1].Get<uint32>();
+            uint32 displayId = fields[1].Get<uint32>();
+            FormEntry const* entry = kind < FORM_KIND_COUNT ? GetForm(displayId, FormKind(kind)) : nullptr;
+            if (!entry)
+                continue;
+
+            state->chosen[kind] = displayId;
+            // Preserve a previously equipped look that used to be available without any requirement.
+            if (!entry->unlockPhase && !entry->unlockSpell && state->purchased.insert(displayId).second
+                && HasFormUnlockStorage)
+                CharacterDatabase.Execute("INSERT IGNORE INTO mod_transmog_plus_form_unlocks (Owner, DisplayId) "
+                    "VALUES ({}, {})", guid.GetCounter(), displayId);
         } while (result->NextRow());
     }
 
@@ -255,9 +308,46 @@ void Transmog::UnloadPlayerForms(ObjectGuid guid)
 
 bool Transmog::IsFormUnlocked(Player const* player, FormEntry const& entry) const
 {
-    if (entry.unlockSpell && !player->HasSpell(entry.unlockSpell))
-        return false;
-    return entry.unlockPhase <= GetProgressionPhase(player);
+    if ((entry.unlockPhase || entry.unlockSpell) && (!entry.unlockSpell || player->HasSpell(entry.unlockSpell))
+        && (!entry.unlockPhase || entry.unlockPhase <= GetProgressionPhase(player)))
+        return true;
+
+    return HasPurchasedForm(player->GetGUID(), entry.displayId);
+}
+
+CosmeticUnlockResult Transmog::BuyFormUnlock(Player* player, FormKind kind, uint32 displayId)
+{
+    if (!CosmeticUnlockItem || !HasFormUnlockStorage || !Tracked(player) || kind >= FORM_KIND_COUNT
+        || FormKindClass(kind) != player->getClass())
+        return CosmeticUnlockResult::Unavailable;
+
+    FormEntry const* entry = GetForm(displayId, kind);
+    if (!entry)
+        return CosmeticUnlockResult::Unavailable;
+
+    if (IsFormUnlocked(player, *entry))
+        return CosmeticUnlockResult::AlreadyUnlocked;
+
+    auto payment = FindCosmeticUnlockPayment(player);
+    if (payment.empty())
+        return CosmeticUnlockResult::NotEnoughItems;
+
+    ObjectGuid guid = player->GetGUID();
+    {
+        std::unique_lock lock(formStatesMutex);
+        auto it = formStates.find(guid);
+        if (it == formStates.end())
+            return CosmeticUnlockResult::Unavailable;
+
+        if (!it->second->purchased.insert(displayId).second)
+            return CosmeticUnlockResult::AlreadyUnlocked;
+    }
+
+    auto trans = CharacterDatabase.BeginTransaction();
+    trans->Append("INSERT IGNORE INTO mod_transmog_plus_form_unlocks (Owner, DisplayId) VALUES ({}, {})",
+        guid.GetCounter(), displayId);
+    CommitCosmeticUnlockPayment(player, payment, trans);
+    return CosmeticUnlockResult::Success;
 }
 
 uint32 Transmog::GetChosenForm(ObjectGuid guid, FormKind kind) const
@@ -281,6 +371,7 @@ TransmogApplyResult Transmog::ApplyForm(Player* player, FormKind kind, uint32 di
             return TransmogApplyResult::InvalidAppearance;
     }
 
+    uint32 const cost = GetCosmeticCost(displayId);
     ObjectGuid guid = player->GetGUID();
     {
         std::unique_lock<std::shared_mutex> lock(formStatesMutex);
@@ -289,8 +380,14 @@ TransmogApplyResult Transmog::ApplyForm(Player* player, FormKind kind, uint32 di
             return TransmogApplyResult::InvalidAppearance;
         if (it->second->chosen[kind] == displayId)
             return TransmogApplyResult::AlreadyApplied;
+        if (cost && !player->HasEnoughMoney(cost))
+            return TransmogApplyResult::NotEnoughMoney;
+
         it->second->chosen[kind] = displayId;
     }
+
+    if (cost)
+        player->ModifyMoney(-static_cast<int32>(cost), false);
 
     if (displayId)
         CharacterDatabase.Execute("REPLACE INTO mod_transmog_plus_form_choice (Owner, Form, DisplayId) VALUES ({}, {}, {})", guid.GetCounter(), uint32(kind), displayId);
@@ -470,8 +567,10 @@ void Transmog::AnnounceFormUnlocks(Player* player, uint8 phase)
 {
     uint32 count = 0;
     for (FormEntry const& entry : forms)
-        if (entry.unlockPhase == phase && FormKindClass(entry.kind) == player->getClass())
+        if (entry.unlockPhase == phase && FormKindClass(entry.kind) == player->getClass()
+            && IsFormUnlocked(player, entry) && !HasPurchasedForm(player->GetGUID(), entry.displayId))
             ++count;
+    TransmogAddon::SendFormsUnlocked(player, GetProgressionPhase(player));
     if (!count)
         return;
 
@@ -483,7 +582,6 @@ void Transmog::AnnounceFormUnlocks(Player* player, uint8 phase)
 
     WorldSession* session = player->GetSession();
     ChatHandler(session).PSendSysMessage("|cffff80ff{}|r {}", count, GetUnlockMessage(session, text));
-    TransmogAddon::SendFormsUnlocked(player, phase);
 }
 
 // After learning a spell: each look of the player's class it unlocks, in chat and to the addon.
@@ -493,7 +591,8 @@ void Transmog::AnnounceSpellFormUnlocks(Player* player, uint32 spellId)
     std::unordered_set<uint32> announced;
     for (FormEntry const& entry : forms)
     {
-        if (entry.unlockSpell != spellId || FormKindClass(entry.kind) != player->getClass() || !IsFormUnlocked(player, entry))
+        if (entry.unlockSpell != spellId || FormKindClass(entry.kind) != player->getClass()
+            || HasPurchasedForm(player->GetGUID(), entry.displayId) || !IsFormUnlocked(player, entry))
             continue;
         // A look in two forms' lists (Travel and Aquatic) is one look.
         if (!announced.insert(entry.displayId).second)
@@ -540,6 +639,8 @@ public:
     void OnPlayerDelete(ObjectGuid guid, uint32) override
     {
         CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_form_choice WHERE Owner = {}", guid.GetCounter());
+        if (sTransmog->HasFormUnlockStorage)
+            CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_form_unlocks WHERE Owner = {}", guid.GetCounter());
     }
 
     // A pet or guardian of the player is out and has its stats: summoned, back after a flight or a
@@ -593,7 +694,7 @@ public:
         // owner yet: OnPlayerAfterGuardianInitStatsForLevel covers that.
         if (Creature* creature = unit->ToCreature())
         {
-            if (sTransmog->Enable && sTransmog->DemonsEnable && sTransmog->hasDemonLooks
+            if (sTransmog->Enable && sTransmog->DemonsEnable
                 && displayId == creature->GetNativeDisplayId() && creature->GetOwnerGUID().IsPlayer())
                 sTransmog->ApplyDemonLook(creature);
             return;

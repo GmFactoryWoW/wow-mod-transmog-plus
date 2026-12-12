@@ -80,8 +80,22 @@ function Transmog:HandleExtendedMessage(message)
         return true
     end
 
+    if startsWith(message, "CosmeticUnlockPrice:") then
+        local item, quantity = string.match(message, "^CosmeticUnlockPrice:(%d+):(%d+)$")
+        if item then self:OnCosmeticUnlockPrice(tonumber(item), tonumber(quantity)) end
+        return true
+    end
+    if startsWith(message, "CosmeticUnlockResult:") then
+        local request, result = string.match(message, "^CosmeticUnlockResult:(%d+):(%d)$")
+        if request then self:OnCosmeticUnlockResult(tonumber(request), tonumber(result)) end
+        return true
+    end
     if message == "Backpacks:start" then
         self:OnBackpacksStart()
+        return true
+    end
+    if startsWith(message, "BackpackHideCloak:") then
+        self.backpackHidesCloak = message == "BackpackHideCloak:1"
         return true
     end
     if message == "Backpacks:end" then
@@ -117,6 +131,13 @@ function Transmog:HandleExtendedMessage(message)
         self:OnFormsLoaded()
         return true
     end
+    if startsWith(message, "FormDefault:") then
+        local form, preview = string.match(message, "^FormDefault:(%a+):(%d+)$")
+        if form then
+            self.formDefaultPreviews[form] = tonumber(preview)
+        end
+        return true
+    end
     if startsWith(message, "Form:") then
         local id, unlocked, phase, form, preview, name = string.match(message, "^Form:(%d+):(%d):(%d+):(%a+):(%d+):(.*)$")
         if id then
@@ -136,11 +157,17 @@ function Transmog:HandleExtendedMessage(message)
         return true
     end
     if startsWith(message, "ApplyFormResult:") then
-        self:ApplyFormResult(tonumber(string.match(message, "^ApplyFormResult:(%d)")))
+        local success, kind, id = string.match(message, "^ApplyFormResult:(%d):(%a*):(%d+)$")
+        self:ApplyFormResult(tonumber(success), kind, tonumber(id))
+        return true
+    end
+    if startsWith(message, "FormUnlockDelta:") then
+        self:OnFormUnlockDelta(string.sub(message, 17))
         return true
     end
     if startsWith(message, "FormsUnlocked:") then
-        self:OnFormsUnlocked()
+        local phase = string.match(message, "^FormsUnlocked:(%d+)")
+        self:OnFormsUnlocked(phase, string.match(message, ":delta$") ~= nil)
         return true
     end
 

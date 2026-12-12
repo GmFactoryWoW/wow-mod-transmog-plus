@@ -6,27 +6,33 @@ local EquipTransmogTooltip = CreateFrame("Frame", "EquipTransmogTooltip", GameTo
 
 -- Shows a text-only tooltip when hovering over a frame.
 function AddButtonOnEnterTextTooltip(frame, text, ext, error, anchor, x, y)
-    frame:SetScript("OnEnter", function(self)
+    local function showTooltip(self)
+        self = self or frame
+        local details = ext
+        if type(ext) == "function" then details = ext() end
         if anchor and x and y then
-            FashionTooltip:SetOwner(this, anchor, x, y)
+            FashionTooltip:SetOwner(self, anchor, x, y)
         else
-            FashionTooltip:SetOwner(this, "ANCHOR_RIGHT", -(this:GetWidth() / 4) + 15, -(this:GetHeight() / 4) + 20)
+            FashionTooltip:SetOwner(self, "ANCHOR_RIGHT", -(self:GetWidth() / 4) + 15, -(self:GetHeight() / 4) + 20)
         end
+        FashionTooltip:ClearLines()
 
         if error then
             FashionTooltip:AddLine(FONT_COLOR_CODE_CLOSE .. text)
-            FashionTooltip:AddLine("|cffff2020" .. ext)
+            FashionTooltip:AddLine("|cffff2020" .. details)
         else
             FashionTooltip:AddLine(HIGHLIGHT_FONT_COLOR_CODE .. text)
-            if ext then
-                FashionTooltip:AddLine(FONT_COLOR_CODE_CLOSE .. ext)
+            if details then
+                FashionTooltip:AddLine(FONT_COLOR_CODE_CLOSE .. details)
             end
         end
         FashionTooltip:Show()
-    end)
+    end
+    frame:SetScript("OnEnter", showTooltip)
     frame:SetScript("OnLeave", function(self)
         FashionTooltip:Hide()
     end)
+    return showTooltip
 end
 
 -- Shows an item tooltip with optional transmog status text on hover.

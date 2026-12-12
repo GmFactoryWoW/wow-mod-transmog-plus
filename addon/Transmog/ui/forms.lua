@@ -63,6 +63,7 @@ local function formInfo(key)
 end
 
 function Transmog:FormUnlockHint(entry)
+    if self.cosmeticUnlockItem then return "" end
     if entry.spell then
         return L["Comes with "] .. entry.spell .. "."
     end
@@ -70,11 +71,10 @@ function Transmog:FormUnlockHint(entry)
         local names = self.PHASE_NAMES or {}
         return L["Unlocks when you clear "] .. (names[entry.phase] or (L["progression phase "] .. entry.phase)) .. "."
     end
-    return L["Available from the start."]
+    return L["Not unlockable yet."]
 end
 
--- The big character model on the left shows a look like the barber shop does: the chosen one,
--- or the hovered tile. 0 (the default look) shows the character as it is.
+-- The big character model shows the selected look or the hovered tile.
 function Transmog:PreviewFormLook(preview)
     local model = TransmogFramePlayerModel
     self.formPreviewing = true
@@ -94,14 +94,23 @@ function Transmog:PreviewFormLook(preview)
     end)
 end
 
-function Transmog:ChosenFormPreview()
-    local chosen = (self.formChosen or {})[self.formKey] or 0
-    for _, entry in ipairs(self.formList) do
-        if entry.id == chosen then
-            return entry.preview
+function Transmog:SelectedFormLook(key)
+    return self.lockedFormPreview or self.formPending[key] or (self.formChosen or {})[key] or 0
+end
+
+local function findFormLook(list, key, id)
+    for _, entry in ipairs(list) do
+        if entry.id == id and entry.form == key then
+            return entry
         end
     end
-    return 0
+end
+
+function Transmog:SelectedFormPreview()
+    local id = self:SelectedFormLook(self.formKey)
+    if id == 0 then return self.formDefaultPreviews[self.formKey] or 0 end
+    local entry = findFormLook(self.formList, self.formKey, id)
+    return entry and entry.preview or 0
 end
 
 function Transmog:SetFormsTabActive(active)
@@ -135,6 +144,10 @@ function Transmog:FormPicker()
         b.selected:SetAllPoints(b)
         b.key = f.key
         b:SetScript("OnClick", function(button)
+            if Transmog.lockedFormPreview and Transmog.formKey ~= button.key then
+                Transmog.lockedFormPreview = nil
+                Transmog:calculateCost()
+            end
             Transmog.formKey = button.key
             Transmog.currentPage = 1
             PlaySound("igMainMenuOptionCheckBoxOn")
@@ -167,8 +180,29 @@ function Transmog:CountForms(key)
     return unlocked, total
 end
 
+local function updateFormCount(self)
+    local unlocked, total = self:CountForms()
+    TransmogFrameCollectedCollectedStatus:SetText(TAB_NAME .. ": " .. unlocked .. "/" .. total)
+end
+
+local function updateFormSelection(self, previous)
+    local selected = self:SelectedFormLook(self.formKey)
+    if selected ~= previous then
+        for i, frame in ipairs(self.ItemButtons) do
+            if frame:IsShown() and (frame.id == selected or frame.id == previous) then
+                self:SetTileLook(getglobal('TransmogLook' .. i .. 'Button'), frame.id == selected)
+            end
+        end
+    end
+    self:PreviewFormLook(self:SelectedFormPreview())
+end
+
 -- The tiles are shared with the other tabs: give them their item model back.
 function Transmog:LeaveFormsView()
+    if self.lockedFormPreview then
+        self.lockedFormPreview = nil
+        self:calculateCost()
+    end
     self:SetFormsTabActive(false)
     if self.formPreviewing then
         self.formPreviewing = false
@@ -192,6 +226,7 @@ end
 
 function Transmog:OnFormsStart(phase)
     self.formList = {}
+    self.formDefaultPreviews = {}
     self.formPhase = phase or 0
 end
 
@@ -209,54 +244,129 @@ function Transmog:OnFormSpell(display, spellId)
     end
 end
 
+local function stageFormLook(self, id)
+    local key = self.formKey
+    self.lockedFormPreview = nil
+    if id == (self.formChosen[key] or 0) then
+        self.formPending[key] = nil
+    else
+        self.formPending[key] = id
+    end
+end
+
+function Transmog:RefreshFormCollection()
+    if self.tab ~= 'forms' or not TransmogFrame:IsVisible() then return end
+
+    if self.lockedFormPreview then
+        local entry = findFormLook(self.formList, self.formKey, self.lockedFormPreview)
+        if not entry then
+            self.lockedFormPreview = nil
+            self:calculateCost()
+        elseif entry.unlocked then
+            stageFormLook(self, entry.id)
+            self:calculateCost()
+        end
+    end
+    self:RenderForms()
+end
+
 function Transmog:OnFormsLoaded()
     self.serverSupportsForms = true
     if TransmogFrameFormsButton then
         TransmogFrameFormsButton:Show()
         self:SetFormsTabActive(self.tab == 'forms')
     end
-    if self.tab == 'forms' and TransmogFrame:IsVisible() then
-        self:RenderForms()
+    self:RefreshFormCollection()
+end
+
+local function unlockFormLooks(self, purchasedId, unlockedByForm)
+    local changed = {}
+    for _, entry in ipairs(self.formList) do
+        local unlocked = unlockedByForm and unlockedByForm[entry.form]
+        if not entry.unlocked and (entry.id == purchasedId or (unlocked and unlocked[entry.id])) then
+            entry.unlocked = true
+            changed[entry] = true
+        end
     end
+    if not next(changed) or self.tab ~= 'forms' or not TransmogFrame:IsVisible() then return end
+
+    updateFormCount(self)
+    for i, frame in ipairs(self.ItemButtons) do
+        if frame:IsShown() and changed[frame.cosmeticEntry] then
+            self:UnlockCosmeticTile(frame, getglobal('TransmogLook' .. i .. 'Button'))
+        end
+    end
+    if self.lockedFormPreview and changed[findFormLook(self.formList, self.formKey, self.lockedFormPreview)] then
+        stageFormLook(self, self.lockedFormPreview)
+        self:calculateCost()
+    end
+end
+
+function Transmog:OnFormLookPurchased(id)
+    unlockFormLooks(self, id)
 end
 
 -- "bear=95003,cat=0,..."
 function Transmog:OnFormStatus(text)
     self.formChosen = {}
+    local changed = false
     for key, display in string.gmatch(text, "(%a+)=(%d+)") do
-        self.formChosen[key] = tonumber(display)
+        local id = tonumber(display)
+        self.formChosen[key] = id
+        if self.formPending[key] == id then
+            self.formPending[key] = nil
+            changed = true
+        end
     end
+    if changed then self:calculateCost() end
     if self.tab == 'forms' and TransmogFrame:IsVisible() then
         self:RenderForms()
     end
 end
 
-function Transmog:OnFormsUnlocked()
-    self:aSend("GetForms")
+function Transmog:OnFormsUnlocked(phase, sentDelta)
+    self.formPhase = tonumber(phase) or self.formPhase
+    if not sentDelta then self:aSend("GetForms") end
 end
 
-function Transmog:ApplyFormResult(success)
-    if success == 1 then
-        PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
-    else
-        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Couldn't change the look (not unlocked yet?)."])
+function Transmog:OnFormUnlockDelta(appearances)
+    local unlocked = {}
+    for kind, id in appearances:gmatch("(%a+),(%d+)") do
+        unlocked[kind] = unlocked[kind] or {}
+        unlocked[kind][tonumber(id)] = true
     end
+    unlockFormLooks(self, nil, unlocked)
+end
+
+function Transmog:ApplyFormResult(success, key, id)
+    if success == 1 and key and key ~= "" then
+        self.formChosen[key] = id
+        self.formPending[key] = nil
+    elseif success == 2 then
+        DEFAULT_CHAT_FRAME:AddMessage(L["Not enough money"])
+    else
+        if key then self.formPending[key] = nil end
+        DEFAULT_CHAT_FRAME:AddMessage(L["|cffff4444[Transmog]|r Couldn't change the look (not unlocked yet?)."])
+        if self.tab == 'forms' and TransmogFrame:IsVisible() then self:RenderForms() end
+    end
+    self:FinishApply(success)
 end
 
 function Transmog:TryForm(id)
+    if (self.pendingApplyCount or 0) > 0 then return end
     local key = self.formKey
-    if id ~= 0 then
-        for _, entry in ipairs(self.formList) do
-            if entry.id == id and not entry.unlocked then
-                DEFAULT_CHAT_FRAME:AddMessage("|cffff80ff[" .. entry.name .. "]|r " .. self:FormUnlockHint(entry))
-                return
-            end
-        end
+    local entry = findFormLook(self.formList, key, id)
+    if id ~= 0 and not entry then return end
+
+    local previous = self:SelectedFormLook(key)
+    if entry and not entry.unlocked then
+        self.lockedFormPreview = id
+    else
+        stageFormLook(self, id)
     end
-    if id == ((self.formChosen or {})[key] or 0) then
-        return
-    end
-    self:aSend("ApplyForm:" .. key .. ":" .. id)
+
+    updateFormSelection(self, previous)
+    self:calculateCost()
 end
 
 -- "Default look", then every look for the picked form; locked ones dimmed.
@@ -279,11 +389,13 @@ function Transmog:RenderForms()
         end
     end
 
-    local unlocked, total = self:CountForms()
-    TransmogFrameCollectedCollectedStatus:SetText(TAB_NAME .. ": " .. unlocked .. "/" .. total)
+    updateFormCount(self)
 
     local info = formInfo(key)
-    local entries = { { id = 0, name = L["Default %s"]:format(info.name), unlocked = true, icon = info.icon } }
+    local entries = { {
+        id = 0, name = L["Default %s"]:format(info.name), unlocked = true,
+        icon = info.icon, preview = self.formDefaultPreviews[key],
+    } }
     for _, entry in ipairs(self.formList) do
         if entry.form == key then
             table.insert(entries, entry)
@@ -296,7 +408,7 @@ function Transmog:RenderForms()
         self.currentPage = self.totalPages
     end
 
-    local chosen = (self.formChosen or {})[key] or 0
+    local selected = self:SelectedFormLook(key)
     local itemIndex = 1
     local row, col = 0, 0
     for index, entry in ipairs(entries) do
@@ -309,32 +421,29 @@ function Transmog:RenderForms()
             frame:SetPoint("TOPLEFT", TransmogFrame, "TOPLEFT", 263 + col * 90, -105 - 120 * row)
             frame.name = entry.name
             frame.id = entry.id
+            frame.cosmeticEntry = entry
 
             local button = getglobal('TransmogLook' .. itemIndex .. 'Button')
             button:SetID(entry.id)
             getglobal('TransmogLook' .. itemIndex .. 'ButtonRevert'):Hide()
             getglobal('TransmogLook' .. itemIndex .. 'ButtonCheck'):Hide()
-            if entry.id == chosen then
-                Transmog:SetTileLook(button, true)
-            else
-                Transmog:SetTileLook(button, false)
-            end
+            Transmog:SetTileLook(button, entry.id == selected)
 
-            local hint
-            if entry.id == 0 then
-                local defaultHint = TOTEMS and L["Your race's %s."]
-                    or DEMONS and L["The %s's own look."] or L["Your usual %s."]
-                hint = defaultHint:format(info.name)
-            elseif entry.unlocked then
-                hint = entry.id == chosen and L["You're using this look."]
-                    or L["Click to use this look for %s."]:format(info.name)
-            else
-                hint = L["|cffff4444Locked.|r "] .. self:FormUnlockHint(entry)
-            end
-            AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, hint)
-            -- Hovering a tile tries the look on the big model; leaving goes back to the chosen one.
+            frame.showCosmeticTooltip = AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, function()
+                if entry.id == 0 then
+                    local defaultHint = TOTEMS and L["Your race's %s."]
+                        or DEMONS and L["The %s's own look."] or L["Your usual %s."]
+                    return defaultHint:format(info.name)
+                end
+                if entry.unlocked then
+                    return entry.id == self.formChosen[key] and L["You're using this look."]
+                        or L["Click to preview this look for %s."]:format(info.name)
+                end
+                return L["|cffff4444Locked.|r "] .. self:FormUnlockHint(entry)
+            end)
+            -- Restore the selected preview after hovering another tile.
             local onEnter, onLeave = button:GetScript("OnEnter"), button:GetScript("OnLeave")
-            local preview = entry.id == 0 and 0 or entry.preview
+            local preview = entry.preview
             button:SetScript("OnEnter", function(...)
                 if onEnter then onEnter(...) end
                 if Transmog.tab == 'forms' then
@@ -344,13 +453,13 @@ function Transmog:RenderForms()
             button:SetScript("OnLeave", function(...)
                 if onLeave then onLeave(...) end
                 if Transmog.tab == 'forms' then
-                    Transmog:PreviewFormLook(Transmog:ChosenFormPreview())
+                    Transmog:PreviewFormLook(Transmog:SelectedFormPreview())
                 end
             end)
 
             getglobal('TransmogLook' .. itemIndex .. 'ItemModel'):Hide()
             local model, icon = self:TilePreview(frame, button, "creature")
-            if entry.id == 0 or not entry.preview or entry.preview == 0 then
+            if not preview or preview == 0 then
                 self:ForgetPreview(model)
                 model:Hide()
                 icon:SetTexture(entry.icon or info.icon)
@@ -358,8 +467,8 @@ function Transmog:RenderForms()
             else
                 icon:Hide()
                 model:Show()
-                self:ShowPreview(model, { creature = entry.preview }, 'forms', not entry.unlocked, function()
-                    icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+                self:ShowPreview(model, { creature = preview }, 'forms', not entry.unlocked, function()
+                    icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                     icon:Show()
                 end)
             end
@@ -375,7 +484,7 @@ function Transmog:RenderForms()
         end
     end
 
-    self:PreviewFormLook(self:ChosenFormPreview())
+    self:PreviewFormLook(self:SelectedFormPreview())
 
     TransmogFramePageText:SetText(L["Page "] .. self.currentPage .. "/" .. self.totalPages)
     if self.currentPage == 1 then
@@ -397,6 +506,7 @@ end
 
 function Transmog:ShowFormsView()
     self.currentPage = 1
+    local previousKey = self.formKey
     -- Open on the form the druid is in, if it's one with looks.
     local form = not TOTEMS and not DEMONS and GetShapeshiftForm and GetShapeshiftForm() or 0
     if form > 0 then
@@ -425,6 +535,10 @@ function Transmog:ShowFormsView()
         if byFamily then
             self.formKey = byFamily
         end
+    end
+    if self.lockedFormPreview and self.formKey ~= previousKey then
+        self.lockedFormPreview = nil
+        self:calculateCost()
     end
     self:RenderForms()
 end

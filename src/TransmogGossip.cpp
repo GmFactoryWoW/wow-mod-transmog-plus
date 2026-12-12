@@ -143,7 +143,6 @@ private:
 
         uint32 start = page * MAX_ITEMS_PER_PAGE;
         uint32 end = std::min(start + MAX_ITEMS_PER_PAGE, static_cast<uint32>(appearances.size()));
-        uint32 cost = sTransmog->GetAppearanceCost(0);
 
         std::string headerIcon;
         if (currentFake == HIDDEN_ITEM_ID && TransmogRules_IsArmorSlot(slot))
@@ -158,7 +157,7 @@ private:
 
         if (TransmogRules_IsArmorSlot(slot))
         {
-            uint32 hideCost = sTransmog->GetAppearanceCost(HIDDEN_ITEM_ID);
+            uint32 hideCost = sTransmog->GetAppearanceCost(*targetTemplate, HIDDEN_ITEM_ID);
             AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, "|TInterface/ICONS/inv_misc_enggizmos_27:30:30:-18:0|t" + Tstr(session, LANG_TRANSMOG_HIDE_SLOT) + " |cff7f7f7f(" + FormatMoney(session, hideCost) + ")|r", MENU_HIDE_SLOT, 0, "", 0, false);
         }
 
@@ -177,6 +176,7 @@ private:
                 if (source->ItemId == currentFake)
                     continue;
 
+                uint32 cost = sTransmog->GetAppearanceCost(*targetTemplate, source->ItemId);
                 std::string text = Transmog::GetItemIcon(source->ItemId, 30, 30, -18, 0) + Transmog::GetItemLink(source->ItemId, session) + " |cff7f7f7f(" + FormatMoney(session, cost) + ")|r";
                 AddGossipItemFor(player, GOSSIP_ICON_MONEY_BAG, text, MENU_APPLY, source->ItemId, "", cost, false);
             }

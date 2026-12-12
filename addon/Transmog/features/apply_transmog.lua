@@ -128,8 +128,28 @@ function Transmog:transmogStatus()
     self:calculateCost()
 end
 
+-- An unanswered request (for example after chat throttling) must not leave Apply blocked.
+local applyTimeout = CreateFrame("Frame")
+applyTimeout:Hide()
+applyTimeout:SetScript("OnUpdate", function(frame, elapsed)
+    frame.remaining = frame.remaining - elapsed
+    if frame.remaining > 0 then return end
+
+    frame:Hide()
+    Transmog.pendingApplyCount = 0
+    Transmog:aSend("GetTransmogStatus")
+    if Transmog.serverSupportsIllusions then Transmog:aSend("GetIllusions") end
+    if Transmog.serverSupportsBackpacks then Transmog:aSend("GetBackpacks") end
+    if Transmog.serverSupportsForms then Transmog:aSend("GetForms") end
+    Transmog:calculateCost()
+end)
+
 -- Sends all pending transmog changes to the server.
 function Apply_OnClick()
+    if Transmog:IsPreviewingLockedLook() then
+        Transmog:TryBuyCosmeticUnlock()
+        return
+    end
 
     local pending = 0
     for InventorySlotId, itemID in pairs(Transmog.transmogStatusToServer) do
@@ -142,8 +162,16 @@ function Apply_OnClick()
             pending = pending + 1
         end
     end
-    Transmog.pendingApplyCount = pending
+    for _ in pairs(Transmog.formPending) do
+        pending = pending + 1
+    end
+    if Transmog.backpackPending ~= nil then pending = pending + 1 end
+    if pending == 0 or (Transmog.pendingApplyCount or 0) > 0 then return end
 
+    Transmog.pendingApplyCount = pending
+    Transmog.waitingForCost = nil
+    applyTimeout.remaining = 5
+    applyTimeout:Show()
     TransmogFrameApplyButton:Disable()
 
     for InventorySlotId, itemID in pairs(Transmog.transmogStatusToServer) do
@@ -160,6 +188,25 @@ function Apply_OnClick()
         if (Transmog.illusionStatusFromServer[slot] or 0) ~= enchant then
             Transmog:aSend("ApplyIllusion:" .. (slot - 1) .. ":" .. enchant)
         end
+    end
+    if Transmog.backpackPending ~= nil then
+        local id = Transmog.backpackPending
+        Transmog:aSend("ApplyBackpack:" .. id .. (id ~= 0 and ":paid" or ""))
+    end
+    for kind, id in pairs(Transmog.formPending) do
+        Transmog:aSend("ApplyForm:" .. kind .. ":" .. id .. (id ~= 0 and ":paid" or ""))
+    end
+end
+
+-- Refresh the cost once the server has answered every change in this application.
+function Transmog:FinishApply(success)
+    self.pendingApplyCount = math.max(0, (self.pendingApplyCount or 0) - 1)
+    if self.pendingApplyCount == 0 then
+        applyTimeout:Hide()
+        if success == 1 then
+            PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
+        end
+        self:transmogStatus()
     end
 end
 
@@ -193,17 +240,5 @@ function Transmog:ApplyTransmogResult(success, data)
 
 	Transmog:RefreshPendingGlows()
 
-	if Transmog.pendingApplyCount and Transmog.pendingApplyCount > 0 then
-		Transmog.pendingApplyCount = Transmog.pendingApplyCount - 1
-	else
-		Transmog.pendingApplyCount = 0
-	end
-
-	if Transmog.pendingApplyCount <= 0 then
-		if success == 1 then
-			PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
-		end
-		Transmog:transmogStatus()
-		Transmog:calculateCost()
-	end
+    Transmog:FinishApply(success)
 end

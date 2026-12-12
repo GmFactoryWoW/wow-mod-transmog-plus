@@ -6,6 +6,7 @@ local TransmogFrame_ToNumber = tonumber
 Transmog:RegisterEvent("GOSSIP_SHOW")
 Transmog:RegisterEvent("GOSSIP_CLOSED")
 Transmog:RegisterEvent("UNIT_INVENTORY_CHANGED")
+Transmog:RegisterEvent("BAG_UPDATE")
 Transmog:RegisterEvent("CHAT_MSG_ADDON")
 
 Transmog:SetScript("OnEvent", function()
@@ -31,6 +32,12 @@ Transmog:SetScript("OnEvent", function()
             TransmogFrame:Hide()
             return
         end
+        if event == "BAG_UPDATE" then
+            if Transmog.cosmeticUnlockItem and TransmogFrame:IsVisible() then
+                Transmog:UpdateCosmeticUnlockPrice()
+            end
+            return
+        end
         if event == "UNIT_INVENTORY_CHANGED" then
 
             twfdebug(event)
@@ -41,6 +48,8 @@ Transmog:SetScript("OnEvent", function()
 
                 if TransmogFrame:IsVisible() then
                     twfdebug("visible")
+                    Transmog.waitingForCost = nil
+                    TransmogFrameApplyButton:Disable()
                     Transmog.gearChangedDelay.delay = 1
                 else
                     twfdebug("not visible")
@@ -204,7 +213,7 @@ Transmog:SetScript("OnEvent", function()
 					if dataEx[2] and dataEx[3] then
 						local cost = TransmogFrame_ToNumber(dataEx[2])
 						local canPurchase = TransmogFrame_ToNumber(dataEx[3])
-						Transmog:updateCost(cost, canPurchase)
+						Transmog:updateCost(cost, canPurchase, TransmogFrame_ToNumber(dataEx[4]))
 					end
 					return
 				end

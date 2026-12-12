@@ -1,7 +1,7 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
 
--- 3D previews in the Forms and Backpacks tiles (and the big model in the Forms tab).
+-- 3D previews in the Forms and Backpacks tiles and in the large preview.
 -- A 3.3.5 model frame shows a creature only once the client has it cached, and loads a model
 -- file in the background, so a preview is re-set until the frame reports a model (GetModel).
 -- A tile shows its model after the camera and lighting are applied. The model sits on a layer
@@ -41,6 +41,9 @@ local function revealModel(model)
     frameModel(model)
     if model.cameraKey then
         model:SetAlpha(1)
+    end
+    if model.onReady then
+        model.onReady(model)
     end
 end
 
@@ -94,13 +97,8 @@ loader:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
--- Shows a creature ({ creature = entry }) or a model file ({ file = path }) in a model frame.
--- cameraKey picks the framing (nil: leave the frame's own); onFail runs if it never loads.
-function Transmog:ShowPreview(model, want, cameraKey, locked, onFail)
-    local key = want.creature or want.file
-    model.cameraKey = cameraKey
+local function setLocked(model, locked)
     model.locked = locked
-    model.onFail = onFail
     if model.lock then
         if locked then
             model.lock:Show()
@@ -108,6 +106,29 @@ function Transmog:ShowPreview(model, want, cameraKey, locked, onFail)
             model.lock:Hide()
         end
     end
+end
+
+function Transmog:UnlockCosmeticTile(frame, button)
+    local model = frame.tileModel
+    setLocked(model, false)
+    if model.cameraKey and loaded(model) then
+        model:SetLight(unpack(LIGHT))
+    end
+    frame.tileIcon:SetDesaturated(false)
+    frame.tileIcon:SetVertexColor(1, 1, 1)
+    if FashionTooltip:IsShown() and FashionTooltip:IsOwned(button) then
+        frame.showCosmeticTooltip(button)
+    end
+end
+
+-- Shows a creature ({ creature = entry }) or a model file ({ file = path }) in a model frame.
+-- cameraKey picks the framing (nil: leave the frame's own). onReady runs after the model is framed.
+function Transmog:ShowPreview(model, want, cameraKey, locked, onFail, onReady)
+    local key = want.creature or want.file
+    model.cameraKey = cameraKey
+    model.onFail = onFail
+    model.onReady = onReady
+    setLocked(model, locked)
     if model.wantKey ~= key then
         model.wantKey = key
         model.want = want
@@ -133,6 +154,7 @@ end
 function Transmog:ForgetPreview(model)
     model.want = nil
     model.wantKey = nil
+    model.onReady = nil
     loader.pending[model] = nil
     if model.cameraKey then
         model:SetAlpha(1)

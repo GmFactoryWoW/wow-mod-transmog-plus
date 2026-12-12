@@ -70,6 +70,47 @@ function Transmog:LoadOnce()
 	self:aSend("GetForms")
 end
 
+function Transmog:BindPreviewModelControls(model, baseScale)
+    model:EnableMouse(true)
+    model:EnableMouseWheel(true)
+    model:SetScript("OnMouseUp", function(frame)
+        frame:SetScript("OnUpdate", nil)
+    end)
+
+    model:SetScript("OnMouseWheel", function(frame, delta)
+        delta = delta or arg1
+        if baseScale then
+            local scale = frame:GetModelScale() * 1.12 ^ delta
+            frame:SetModelScale(math.max(baseScale * 0.35, math.min(baseScale * 2, scale)))
+            return
+        end
+
+        local depth, side, height = frame:GetPosition()
+        frame:SetPosition(depth + (delta > 0 and 1 or -1), side, height)
+    end)
+
+    model:SetScript("OnMouseDown", function(frame, button)
+        button = button or arg1
+        local cursorX, cursorY = GetCursorPosition()
+
+        if button == "LeftButton" then
+            frame:SetScript("OnUpdate", function(preview)
+                local x = GetCursorPosition()
+                preview.rotation = preview:GetFacing() + (x - cursorX) / 34
+                preview:SetFacing(preview.rotation)
+                cursorX = x
+            end)
+        elseif button == "RightButton" then
+            frame:SetScript("OnUpdate", function(preview)
+                local x, y = GetCursorPosition()
+                local depth, side, height = preview:GetPosition()
+                preview:SetPosition(depth, side + (x - cursorX) / 45, height + (y - cursorY) / 45)
+                cursorX, cursorY = x, y
+            end)
+        end
+    end)
+end
+
 -- Sets up the transmog frame UI, model controls, and initial state when shown.
 function TransmogFrame_OnShow()
 
@@ -81,44 +122,7 @@ function TransmogFrame_OnShow()
 
 	Transmog:hideItems(false)
 
-    TransmogFramePlayerModel:SetScript('OnMouseUp', function(self)
-        TransmogFramePlayerModel:SetScript('OnUpdate', nil)
-    end)
-
-    TransmogFramePlayerModel:SetScript('OnMouseWheel', function(self, spining)
-        local Z, X, Y = TransmogFramePlayerModel:GetPosition()
-        Z = (arg1 > 0 and Z + 1 or Z - 1)
-
-        TransmogFramePlayerModel:SetPosition(Z, X, Y)
-    end)
-
-    TransmogFramePlayerModel:SetScript('OnMouseDown', function()
-        local StartX, StartY = GetCursorPosition()
-
-        local EndX, EndY, Z, X, Y
-        if arg1 == 'LeftButton' then
-            TransmogFramePlayerModel:SetScript('OnUpdate', function(self)
-                EndX, EndY = GetCursorPosition()
-
-                TransmogFramePlayerModel.rotation = (EndX - StartX) / 34 + TransmogFramePlayerModel:GetFacing()
-
-                TransmogFramePlayerModel:SetFacing(TransmogFramePlayerModel.rotation)
-
-                StartX, StartY = GetCursorPosition()
-            end)
-        elseif arg1 == 'RightButton' then
-            TransmogFramePlayerModel:SetScript('OnUpdate', function(self)
-                EndX, EndY = GetCursorPosition()
-
-                Z, X, Y = TransmogFramePlayerModel:GetPosition(Z, X, Y)
-                X = (EndX - StartX) / 45 + X
-                Y = (EndY - StartY) / 45 + Y
-
-                TransmogFramePlayerModel:SetPosition(Z, X, Y)
-                StartX, StartY = GetCursorPosition()
-            end)
-        end
-    end)
+    Transmog:BindPreviewModelControls(TransmogFramePlayerModel)
 end
 
 -- Cleans up state when the transmog frame is hidden.
@@ -135,6 +139,14 @@ function Transmog_OnHide()
     Transmog.currentTransmogSlotName = nil
     Transmog.currentTransmogSlot = nil
     Transmog:ResetItemFilters()
+    Transmog.formPending = {}
+    Transmog.backpackPending = nil
+    Transmog.lockedFormPreview = nil
+    Transmog.lockedBackpackPreview = nil
+    Transmog.waitingForCost = nil
+    Transmog:HideCosmeticUnlockPrice()
+    TransmogFramePlayerModel:SetScript("OnUpdate", nil)
+    Transmog:HideBackpackPreview(true)
     Transmog.currentOutfit = nil
     TransmogFrameSaveOutfit:Disable()
     TransmogFrameDeleteOutfit:Disable()
@@ -169,8 +181,13 @@ function Transmog:Reset(once)
     self.currentPage = 1
 
 	TransmogFrameCurrencyText:Hide()
+    self:UpdateRemoveAllButton()
 
-    TransmogFramePlayerModel:SetUnit("player")
+    if self.tab == 'backpacks' then
+        self:RefreshPreviewModel()
+    else
+        TransmogFramePlayerModel:SetUnit("player")
+    end
 
     Transmog_switchTab(self.tab)
     AddButtonOnEnterTextTooltip(TransmogFrameRevert, L["Reset"])

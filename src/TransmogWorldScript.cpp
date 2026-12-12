@@ -20,6 +20,10 @@ public:
         for (char const* table : { "mod_transmog_plus_backpack_unlocks", "mod_transmog_plus_backpack_choice", "mod_transmog_plus_backpack_mail",
                                    "mod_transmog_plus_form_choice" })
             CharacterDatabase.Execute("DELETE FROM {0} WHERE NOT EXISTS (SELECT 1 FROM characters WHERE characters.guid = {0}.Owner)", table);
+
+        if (sTransmog->HasFormUnlockStorage)
+            CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_form_unlocks WHERE NOT EXISTS "
+                "(SELECT 1 FROM characters WHERE characters.guid = mod_transmog_plus_form_unlocks.Owner)");
     }
 };
 

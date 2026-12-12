@@ -3,6 +3,7 @@
 #include "DBCStores.h"
 #include "Player.h"
 #include "ScriptMgr.h"
+#include "StringFormat.h"
 #include "Timer.h"
 #include "Tokenize.h"
 #include "TransmogAddonProtocol.h"
@@ -68,7 +69,8 @@ namespace TransmogAddon
             return 2.0f;
         if (command == "SaveOutfit" || command == "Apply" || command == "Remove" || command == "ApplyIllusion"
             || command == "GetSources" || command == "GetCollectionStatus" || command == "GetTransmogStatus"
-            || command == "CalculateCost")
+            || command == "CalculateCost" || command == "ApplyBackpack" || command == "ApplyForm"
+            || command == "BuyCosmeticUnlock")
             return 0.5f;
         return 1.0f;
     }
@@ -255,15 +257,23 @@ namespace TransmogAddon
         SendToClient(player, "ApplyTransmogResult:1:" + std::to_string(uint32(slot)) + "," + std::to_string(itemEntry));
     }
 
-    void SendCost(Player* player, uint32 cost)
+    void SendCost(Player* player, uint64 cost, uint32 request)
     {
-        uint32 canPurchase = player->GetMoney() >= cost ? 1 : 0;
-        SendToClient(player, "TransmogCost:" + std::to_string(cost) + ":" + std::to_string(canPurchase));
+        uint32 const canPurchase = player->GetMoney() >= cost ? 1 : 0;
+        SendToClient(player, "TransmogCost:" + std::to_string(cost) + ":" + std::to_string(canPurchase)
+            + ":" + std::to_string(request));
+    }
+
+    void SendCosmeticUnlockPrice(Player* player)
+    {
+        SendToClient(player, "CosmeticUnlockPrice:" + std::to_string(sTransmog->CosmeticUnlockItem)
+            + ":" + std::to_string(sTransmog->CosmeticUnlockQuantity));
     }
 
     void HandleGetTransmogStatus(Player* player, std::string const&)
     {
         SendStatus(player);
+        SendCosmeticUnlockPrice(player);
     }
 
     // Answer collection-status requests from the account collection cache.
@@ -511,8 +521,8 @@ namespace TransmogAddon
     }
 
     // Every backpack, unlocked or not, in display order:
-    // "Backpacks:start", "Backpack:<id>:<unlocked>:<phase>:<byItem>:<model>:<name>"..., "Backpacks:end",
-    // then the current choice. Backpacks being off sends nothing, so the addon hides the tab.
+    // Send the cloak setting and the list between "Backpacks:start" and "Backpacks:end",
+    // followed by the current choice. Backpacks being off sends nothing, so the addon hides the tab.
     void HandleGetBackpacks(Player* player, std::string const&)
     {
         if (!sTransmog->BackpacksEnable)
@@ -521,6 +531,7 @@ namespace TransmogAddon
         ObjectGuid guid = player->GetGUID();
         LocaleConstant locale = player->GetSession()->GetSessionDbLocaleIndex();
         SendToClient(player, "Backpacks:start");
+        SendToClient(player, sTransmog->BackpacksHideCloak ? "BackpackHideCloak:1" : "BackpackHideCloak:0");
         for (Transmog::BackpackEntry const& entry : sTransmog->backpacks)
         {
             std::string line = "Backpack:" + std::to_string(entry.id) + ":"
@@ -533,25 +544,55 @@ namespace TransmogAddon
         SendBackpackStatus(player);
     }
 
-    // "ApplyBackpack:<id>", 0 to take it off. Free, like hiding a slot.
-    void HandleApplyBackpack(Player* player, std::string const& args)
+    // Older clients apply on a single click. They must explicitly confirm a paid change.
+    bool TakePriceConfirmation(std::string_view& args)
     {
+        constexpr std::string_view confirmation = ":paid";
+        if (!args.ends_with(confirmation))
+            return false;
+
+        args.remove_suffix(confirmation.size());
+        return true;
+    }
+
+    uint32 CosmeticApplyStatus(TransmogApplyResult result)
+    {
+        if (result == TransmogApplyResult::NotEnoughMoney)
+            return 2;
+
+        return result == TransmogApplyResult::Success || result == TransmogApplyResult::AlreadyApplied;
+    }
+
+    // "ApplyBackpack:<id>:paid", 0 to take it off for free.
+    void HandleApplyBackpack(Player* player, std::string_view args)
+    {
+        bool const confirmed = TakePriceConfirmation(args);
         uint32 id;
-        if (!sTransmog->BackpacksEnable || !ParseUint32(args, id))
+        if (!sTransmog->BackpacksEnable || !ParseUint32(args, id) || (!confirmed && sTransmog->GetCosmeticCost(id)))
         {
             SendToClient(player, "ApplyBackpackResult:0:0");
             return;
         }
 
         TransmogApplyResult result = sTransmog->ApplyBackpack(player, id);
-        bool success = result == TransmogApplyResult::Success || result == TransmogApplyResult::AlreadyApplied;
-        SendToClient(player, "ApplyBackpackResult:" + std::string(success ? "1" : "0") + ":" + std::to_string(id));
+        SendToClient(player, "ApplyBackpackResult:" + std::to_string(CosmeticApplyStatus(result)) + ":"
+            + std::to_string(id));
         SendBackpackStatus(player);
     }
 
     void SendFormsUnlocked(Player* player, uint8 phase)
     {
-        SendToClient(player, "FormsUnlocked:" + std::to_string(phase));
+        std::vector<std::string> tokens;
+        for (Transmog::FormEntry const& entry : sTransmog->forms)
+            if (Transmog::FormKindClass(entry.kind) == player->getClass() && sTransmog->IsFormUnlocked(player, entry))
+                tokens.push_back(std::string(Transmog::FormKindName(entry.kind)) + "," + std::to_string(entry.displayId));
+
+        if (tokens.empty())
+            return;
+
+        SendTokens(player, "FormUnlockDelta:", tokens);
+        // Older addons still reload the list once when they receive this message.
+        SendToClient(player, "FormsUnlocked:" + std::to_string(phase) + ":delta");
     }
 
     // "FormStatus:<form>=<display>,..." for every form (or totem element, or demon) of the
@@ -574,13 +615,14 @@ namespace TransmogAddon
 
     // Every look of the player's class (druid forms, shaman totems, warlock demons), unlocked or
     // not, in display order: "Forms:start:<phase>",
+    // "FormDefault:<form>:<preview creature>", followed by
     // "Form:<display>:<unlocked>:<phase>:<form>:<preview creature>:<name>"..., "Forms:end", then
     // the choices. A look that also waits for a spell is followed by "FormSpell:<display>:<spell
     // id>": numbers only, so older addons' substring checks never match it, and the addon reads
-    // the name from the client's Spell.dbc. Off, or a class without looks, sends nothing: the addon hides the tab.
+    // the name from the client's Spell.dbc. The class's configuration controls whether the addon gets the tab.
     void HandleGetForms(Player* player, std::string const&)
     {
-        if (!sTransmog->HasFormLooks(player))
+        if (!sTransmog->FormClassEnabled(player->getClass()))
             return;
 
         // The tiles preview each look through a creature, and a 3.3.5 model frame only shows a
@@ -592,6 +634,19 @@ namespace TransmogAddon
 
         LocaleConstant const locale = player->GetSession()->GetSessionDbLocaleIndex();
         SendToClient(player, "Forms:start:" + std::to_string(sTransmog->GetProgressionPhase(player)));
+        for (uint8 i = 0; i < Transmog::FORM_KIND_COUNT; ++i)
+        {
+            Transmog::FormKind const kind = Transmog::FormKind(i);
+            if (Transmog::FormKindClass(kind) != player->getClass())
+                continue;
+
+            uint32 const preview = sTransmog->GetDefaultFormPreview(player, kind);
+            if (CreatureTemplate const* creature = sObjectMgr->GetCreatureTemplate(preview))
+            {
+                player->GetSession()->SendPacket(&creature->queryData);
+                SendToClient(player, Acore::StringFormat("FormDefault:{}:{}", Transmog::FormKindName(kind), preview));
+            }
+        }
         for (Transmog::FormEntry const& entry : sTransmog->forms)
         {
             if (Transmog::FormKindClass(entry.kind) != player->getClass())
@@ -615,24 +670,49 @@ namespace TransmogAddon
         SendFormStatus(player);
     }
 
-    // "ApplyForm:<form>:<display>", display 0 for the default look. Free, like a backpack.
-    void HandleApplyForm(Player* player, std::string const& args)
+    // "ApplyForm:<form>:<display>:paid", display 0 for the default look.
+    void HandleApplyForm(Player* player, std::string_view args)
     {
+        bool const confirmed = TakePriceConfirmation(args);
         size_t colon = args.find(':');
-        Transmog::FormKind kind = colon == std::string::npos ? Transmog::FORM_KIND_NONE
-            : Transmog::FormKindByName(args.substr(0, colon));
+        Transmog::FormKind kind = colon == std::string_view::npos ? Transmog::FORM_KIND_NONE
+            : Transmog::FormKindByName(std::string(args.substr(0, colon)));
         uint32 displayId;
-        if (!sTransmog->HasFormLooks(player) || kind == Transmog::FORM_KIND_NONE || !ParseUint32(args.substr(colon + 1), displayId))
+        if (!sTransmog->FormClassEnabled(player->getClass()) || kind == Transmog::FORM_KIND_NONE ||
+            !ParseUint32(args.substr(colon + 1), displayId) || (!confirmed && sTransmog->GetCosmeticCost(displayId)))
         {
             SendToClient(player, "ApplyFormResult:0::0");
             return;
         }
 
         TransmogApplyResult result = sTransmog->ApplyForm(player, kind, displayId);
-        bool success = result == TransmogApplyResult::Success || result == TransmogApplyResult::AlreadyApplied;
-        SendToClient(player, "ApplyFormResult:" + std::string(success ? "1" : "0") + ":"
+        SendToClient(player, "ApplyFormResult:" + std::to_string(CosmeticApplyStatus(result)) + ":"
             + Transmog::FormKindName(kind) + ":" + std::to_string(displayId));
         SendFormStatus(player);
+    }
+
+    // Echo the request number. The item and quantity must match the price the addon displayed.
+    void HandleBuyCosmeticUnlock(Player* player, std::string const& args)
+    {
+        auto parts = Acore::Tokenize(args, ':', true);
+        uint32 id, item, quantity, request;
+        if (parts.size() != 5 || !ParseUint32(parts[1], id) || !ParseUint32(parts[2], item)
+            || !ParseUint32(parts[3], quantity) || !ParseUint32(parts[4], request))
+            return;
+
+        CosmeticUnlockResult result = CosmeticUnlockResult::Unavailable;
+        if (id && item && quantity && item == sTransmog->CosmeticUnlockItem
+            && quantity == sTransmog->CosmeticUnlockQuantity)
+        {
+            if (parts[0] == "backpack")
+                result = sTransmog->BuyBackpackUnlock(player, id);
+            else
+                result = sTransmog->BuyFormUnlock(player, Transmog::FormKindByName(std::string(parts[0])), id);
+        }
+        else
+            SendCosmeticUnlockPrice(player);
+
+        SendToClient(player, "CosmeticUnlockResult:" + std::to_string(request) + ":" + std::to_string(uint32(result)));
     }
 
     // Collected illusions ("Illusions:start", id lists, "Illusions:end"), each with its
@@ -688,7 +768,6 @@ namespace TransmogAddon
         SendIllusionStatus(player);
     }
 
-
 // Parse and validate untrusted addon input before calling the shared apply path.
     void HandleApply(Player* player, std::string const& args)
     {
@@ -739,15 +818,33 @@ namespace TransmogAddon
         SendStatus(player);
     }
 
-// Calculate the same per-entry pricing used by appearance application.
+// Quote the equipped item's price using the same calculation as ApplyAppearance.
     void HandleCalculateCost(Player* player, std::string const& args)
     {
-        uint32 totalCost = 0;
+        uint64 totalCost = 0;
+        uint32 request = 0;
 
         for (std::string_view pairStr : Acore::Tokenize(args, ',', false))
         {
             if (pairStr.empty())
                 continue;
+
+            // The request id lets the addon ignore a quote for a selection it has since changed.
+            if (pairStr.starts_with("q:"))
+            {
+                ParseUint32(pairStr.substr(2), request);
+                continue;
+            }
+
+            // The quote needs only the number of paid cosmetic selections; each is validated on apply.
+            if (pairStr.starts_with("c:"))
+            {
+                uint32 count;
+                if (ParseUint32(pairStr.substr(2), count) && count <= Transmog::FORM_KIND_COUNT + 1)
+                    totalCost += uint64(count) * sTransmog->GetCosmeticCost(1);
+
+                continue;
+            }
 
             // Illusions come as "i<slot>:<enchant>"; removing or hiding one is free.
             if (pairStr[0] == 'i')
@@ -756,7 +853,7 @@ namespace TransmogAddon
                 uint32 enchantId;
                 if (sep != std::string_view::npos && ParseUint32(pairStr.substr(sep + 1), enchantId) &&
                     enchantId != 0 && enchantId != HIDDEN_ILLUSION_ID)
-                    totalCost += sTransmog->PriceCopper;
+                    totalCost += sTransmog->GetCosmeticCost(enchantId);
                 continue;
             }
 
@@ -771,10 +868,15 @@ namespace TransmogAddon
                 parsedSlot >= EQUIPMENT_SLOT_END || itemEntry == 0)
                 continue;
 
-            totalCost += sTransmog->GetAppearanceCost(itemEntry);
+            uint8 slot = static_cast<uint8>(parsedSlot);
+            if (sTransmog->GetSlotAppearance(player->GetGUID(), slot) == itemEntry)
+                continue;
+
+            if (Item const* targetItem = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                totalCost += sTransmog->GetAppearanceCost(*targetItem->GetTemplate(), itemEntry);
         }
 
-        SendCost(player, totalCost);
+        SendCost(player, totalCost, request);
     }
 
 // /transmog asks to open the window away from an NPC; the server has the final say.
@@ -840,6 +942,8 @@ namespace TransmogAddon
             HandleGetForms(player, args);
         else if (command == "ApplyForm")
             HandleApplyForm(player, args);
+        else if (command == "BuyCosmeticUnlock")
+            HandleBuyCosmeticUnlock(player, args);
     }
 }
 

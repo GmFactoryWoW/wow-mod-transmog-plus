@@ -17,10 +17,139 @@ local function ConfigureCurrencyTextLayout()
     currencyTextLayoutConfigured = true
 end
 
+function Transmog:IsPreviewingLockedLook()
+    return (self.tab == "forms" and self.lockedFormPreview ~= nil)
+        or (self.tab == "backpacks" and self.lockedBackpackPreview ~= nil)
+end
+
+local unlockPrice
+local unlockTimeout = CreateFrame("Frame")
+unlockTimeout:Hide()
+unlockTimeout:SetScript("OnUpdate", function(frame, elapsed)
+    frame.remaining = frame.remaining - elapsed
+    if frame.remaining > 0 then return end
+
+    frame:Hide()
+    local pending = Transmog.pendingCosmeticUnlock
+    Transmog.pendingCosmeticUnlock = nil
+    Transmog:aSend(pending.kind == "backpack" and "GetBackpacks" or "GetForms")
+    if TransmogFrame:IsVisible() then Transmog:calculateCost() end
+end)
+
+local function CosmeticUnlockPriceFrame()
+    if unlockPrice then return unlockPrice end
+
+    unlockPrice = CreateFrame("Button", nil, TransmogFrame)
+    unlockPrice:SetSize(16, 16)
+    unlockPrice:SetPoint("RIGHT", TransmogFrameApplyButton, "LEFT", -8, 0)
+    unlockPrice.icon = unlockPrice:CreateTexture(nil, "ARTWORK")
+    unlockPrice.icon:SetAllPoints()
+    unlockPrice.quantity = unlockPrice:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    unlockPrice.quantity:SetPoint("RIGHT", unlockPrice, "LEFT", -4, 0)
+    unlockPrice:SetScript("OnEnter", function(frame)
+        GameTooltip:SetOwner(frame, "ANCHOR_TOP")
+        GameTooltip:SetHyperlink("item:" .. Transmog.cosmeticUnlockItem .. ":0:0:0")
+        GameTooltip:Show()
+    end)
+    unlockPrice:SetScript("OnLeave", function(frame)
+        if GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
+    end)
+    unlockPrice:SetScript("OnHide", unlockPrice:GetScript("OnLeave"))
+    return unlockPrice
+end
+
+local function LoadCosmeticUnlockIcon(frame, item)
+    local icon = GetItemIcon(item)
+    frame.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    frame:SetScript("OnUpdate", nil)
+    if icon then return end
+
+    local remaining, wait = 5, 0.25
+    frame:SetScript("OnUpdate", function(self, elapsed)
+        remaining, wait = remaining - elapsed, wait - elapsed
+        if wait > 0 then return end
+
+        wait = 0.25
+        local texture = GetItemIcon(item)
+        if texture then self.icon:SetTexture(texture) end
+        if texture or remaining <= 0 then self:SetScript("OnUpdate", nil) end
+    end)
+end
+
+function Transmog:HideCosmeticUnlockPrice()
+    if unlockPrice then unlockPrice:Hide() end
+end
+
+function Transmog:UpdateCosmeticUnlockPrice()
+    if not self:IsPreviewingLockedLook() or not self.cosmeticUnlockItem then return end
+
+    local frame = CosmeticUnlockPriceFrame()
+    local affordable = GetItemCount(self.cosmeticUnlockItem, false) >= self.cosmeticUnlockQuantity
+    LoadCosmeticUnlockIcon(frame, self.cosmeticUnlockItem)
+    frame.quantity:SetText(self.cosmeticUnlockQuantity)
+    frame.quantity:SetTextColor(1, affordable and 0.82 or 0.2, 0)
+    frame:Show()
+    TransmogFrameApplyButton:SetText(L["Unlock Appearance"])
+    if affordable and not self.pendingCosmeticUnlock and (self.pendingApplyCount or 0) == 0 then
+        TransmogFrameApplyButton:Enable()
+    else
+        TransmogFrameApplyButton:Disable()
+    end
+end
+
+function Transmog:OnCosmeticUnlockPrice(item, quantity)
+    if item > 0 and quantity > 0 then
+        if self.cosmeticUnlockItem ~= item then self:cacheItem(item) end
+        self.cosmeticUnlockItem, self.cosmeticUnlockQuantity = item, quantity
+    else
+        self.cosmeticUnlockItem, self.cosmeticUnlockQuantity = nil, nil
+    end
+    if self:IsPreviewingLockedLook() and TransmogFrame:IsVisible() then self:calculateCost() end
+end
+
+function Transmog:TryBuyCosmeticUnlock()
+    local item, quantity = self.cosmeticUnlockItem, self.cosmeticUnlockQuantity
+    if not item or self.pendingCosmeticUnlock or (self.pendingApplyCount or 0) > 0
+        or GetItemCount(item, false) < quantity then return end
+
+    local kind = self.tab == "backpacks" and "backpack" or self.formKey
+    local id = kind == "backpack" and self.lockedBackpackPreview or self.lockedFormPreview
+    if not id then return end
+
+    self.cosmeticUnlockRequest = (self.cosmeticUnlockRequest or 0) + 1
+    self.pendingCosmeticUnlock = { request = self.cosmeticUnlockRequest, kind = kind, id = id }
+    unlockTimeout.remaining = 5
+    unlockTimeout:Show()
+    TransmogFrameApplyButton:Disable()
+    self:aSend("BuyCosmeticUnlock:" .. kind .. ":" .. id .. ":" .. item .. ":" .. quantity
+        .. ":" .. self.cosmeticUnlockRequest)
+end
+
+function Transmog:OnCosmeticUnlockResult(request, result)
+    local pending = self.pendingCosmeticUnlock
+    if not pending or pending.request ~= request then return end
+
+    self.pendingCosmeticUnlock = nil
+    unlockTimeout:Hide()
+    if result == 1 or result == 3 then
+        if pending.kind == "backpack" then
+            self:OnBackpackUnlocked(pending.id)
+        else
+            self:OnFormLookPurchased(pending.id)
+        end
+    elseif result == 2 then
+        DEFAULT_CHAT_FRAME:AddMessage(L["Not enough currency items"])
+    else
+        DEFAULT_CHAT_FRAME:AddMessage(L["Unable to unlock this appearance."])
+    end
+    if self:IsPreviewingLockedLook() and TransmogFrame:IsVisible() then self:UpdateCosmeticUnlockPrice() end
+end
+
 -- Sends a cost calculation request to the server when transmog changes are pending.
 function Transmog:calculateCost(to)
 
 	twfdebug("Transmog:calculateCost")
+    self:UpdateRemoveAllButton()
 
 	local slots = ""
     local transmogs = 0
@@ -45,12 +174,35 @@ function Transmog:calculateCost(to)
         end
     end
 
+    local cosmetics = 0
+    for _, id in pairs(self.formPending) do
+        if id == 0 then resets = resets + 1 else cosmetics = cosmetics + 1 end
+    end
+    if self.backpackPending ~= nil then
+        if self.backpackPending == 0 then resets = resets + 1 else cosmetics = cosmetics + 1 end
+    end
     if to == 0 then
-        transmogs = 0
-        resets = 0
+        transmogs, resets, cosmetics = 0, 0, 0
     end
 
-    if transmogs == 0 then
+    self.costRequest = self.costRequest + 1
+    self.waitingForCost = nil
+    self.requiresCosmeticQuote = cosmetics > 0
+    TransmogFrameCurrencyText:SetText("")
+    TransmogFrameCurrencyText:Hide()
+    self:HideCosmeticUnlockPrice()
+    if self:IsPreviewingLockedLook() then
+        TransmogFrameApplyButton:Disable()
+        TransmogFrameApplyButton:SetText(L["Apply Transmog"])
+        self:UpdateCosmeticUnlockPrice()
+        return
+    end
+    if (self.pendingApplyCount or 0) > 0 then
+        TransmogFrameApplyButton:Disable()
+        return
+    end
+
+    if transmogs + cosmetics == 0 then
         if resets > 0 then
             TransmogFrameApplyButton:Enable()
             TransmogFrameApplyButton:SetText(L["Apply Reset"])
@@ -59,11 +211,11 @@ function Transmog:calculateCost(to)
             TransmogFrameApplyButton:SetText(L["Change any Items"])
         end
 
-		TransmogFrameCurrencyText:SetText("")
-		TransmogFrameCurrencyText:Hide()
     else
-		self:aSend("CalculateCost:"..slots)
-		TransmogFrameApplyButton:Disable()
+        if cosmetics > 0 then slots = slots .. "c:" .. cosmetics .. "," end
+        self.waitingForCost = self.costRequest
+        TransmogFrameApplyButton:Disable()
+        self:aSend("CalculateCost:" .. slots .. "q:" .. self.costRequest)
     end
 end
 
@@ -88,7 +240,15 @@ function formatCurrency(amount)
 end
 
 -- Updates the apply button text and cost display based on server response.
-function Transmog:updateCost(cost, canPurchase)
+function Transmog:updateCost(cost, canPurchase, request)
+    if not self.waitingForCost or (request and request ~= self.waitingForCost) then
+        return
+    end
+    self.waitingForCost = nil
+    if not request and self.requiresCosmeticQuote then
+        TransmogFrameApplyButton:SetText(L["Appearance price unavailable"])
+        return
+    end
     twfdebug("updateCost cost:" .. cost .. " canPurchase: " .. canPurchase)
 
     if canPurchase == 1 then

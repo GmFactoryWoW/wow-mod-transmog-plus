@@ -503,15 +503,47 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
 
 end
 
--- Tile tooltips list every item with the tile's look: collected ones first as they arrive with
--- the list, then the full set (collected or not) once the server answers GetSources.
+local sourceTooltipWatch = CreateFrame("Frame")
+sourceTooltipWatch:Hide()
+
+local function lookTooltipActive(self)
+    local owner, item = self.lookTooltipOwner, self.lookTooltipItem
+    return self.tab == "items" and owner and item and owner:IsVisible() and owner:GetID() == item.id
+        and FashionTooltip:IsShown() and FashionTooltip:IsOwned(owner)
+end
+
+sourceTooltipWatch:SetScript("OnUpdate", function(frame, elapsed)
+    frame.wait = frame.wait - elapsed
+    if frame.wait > 0 then return end
+
+    frame.wait = CACHE_POLL
+    if not lookTooltipActive(Transmog) then
+        frame.items = nil
+        frame:Hide()
+        return
+    end
+
+    if GetTime() >= frame.deadline then
+        Transmog:ShowLookTooltip(Transmog.lookTooltipOwner, Transmog.lookTooltipItem)
+        return
+    end
+    for id in pairs(frame.items or {}) do
+        if GetItemInfo(id) then
+            Transmog:ShowLookTooltip(Transmog.lookTooltipOwner, Transmog.lookTooltipItem)
+            return
+        end
+    end
+end)
+
+-- Only missing looks show sources. Item names arrive independently of the server's list of IDs.
 local function sourceLine(itemID, collected)
     local name, _, quality = GetItemInfo(itemID)
-    if not name then
-        Transmog:cacheItem(itemID)
-        name = L["Item #"] .. itemID
-        quality = 1
-    end
+    if not name then return nil, true end
+
+    local normalized = name:lower():gsub("É", "é")
+    if normalized:match("^%s*npc[%s_%-]+equip") or normalized:match("^%s*équipement%s+pnj")
+        or normalized:match("^%s*équipement%s+de%s+pnj") then return end
+
     if collected then
         local _, _, _, color = GetItemQualityColor(quality or 1)
         return "|cff20ff20+|r " .. color .. name .. "|r"
@@ -521,55 +553,95 @@ end
 
 function Transmog:ShowLookTooltip(owner, item)
     FashionTooltip:SetOwner(owner, "ANCHOR_RIGHT", -(owner:GetWidth() / 4) + 15, -(owner:GetHeight() / 4) + 20)
+    FashionTooltip:ClearLines()
     local _, _, _, color = GetItemQualityColor(item.quality or 1)
     FashionTooltip:AddLine(color .. item.name)
 
+    local waiting, loading
     if item.id ~= self.HIDDEN_ITEM_ID then
         local typeText = self:LookTypeText(item)
         if typeText then
             FashionTooltip:AddLine(typeText, 1, 1, 1)
         end
-        FashionTooltip:AddLine(L["Sources:"], 1, 0.82, 0)
-        local sources = self.sourcesByItem[item.id]
-        -- An empty answer (item unknown to the server's look index) keeps the collected list.
-        if sources and not sources.loading and table.getn(sources.list) > 0 then
-            for _, source in ipairs(sources.list) do
-                FashionTooltip:AddLine(sourceLine(source.id, source.collected))
-            end
-        else
-            for _, id in ipairs(item.sources or { item.id }) do
-                FashionTooltip:AddLine(sourceLine(id, not item.missing))
-            end
-            if sources and sources.loading then
-                FashionTooltip:AddLine(L["|cff808080Loading all sources...|r"])
-            end
-        end
         if item.reset then
             FashionTooltip:AddLine(L["Your equipped item's own look"], 0.5, 0.5, 0.5)
         end
         if item.missing then
+            local sources = self.sourcesByItem[item.id]
+            local rows = {}
+            local waitForNames = sourceTooltipWatch.deadline and GetTime() < sourceTooltipWatch.deadline
+            local function addSource(id, collected)
+                local line, uncached = sourceLine(id, collected)
+                if line then
+                    rows[#rows + 1] = line
+                elseif uncached and waitForNames then
+                    waiting = waiting or {}
+                    if not waiting[id] and not (sourceTooltipWatch.items and sourceTooltipWatch.items[id]) then
+                        self:cacheItem(id)
+                    end
+                    waiting[id] = true
+                end
+            end
+
+            if sources and not sources.loading and #sources.list > 0 then
+                for _, source in ipairs(sources.list) do
+                    addSource(source.id, source.collected)
+                end
+            else
+                for _, id in ipairs(item.sources or { item.id }) do
+                    addSource(id, false)
+                end
+            end
+            loading = waitForNames and (waiting or (sources and sources.loading))
+            if #rows > 0 or loading then
+                FashionTooltip:AddLine(L["Sources:"], 1, 0.82, 0)
+                for _, line in ipairs(rows) do FashionTooltip:AddLine(line) end
+                if loading then FashionTooltip:AddLine(L["|cff808080Loading all sources...|r"]) end
+            end
             FashionTooltip:AddLine(L["Not collected"], 1, 0.27, 0.27)
             FashionTooltip:AddLine(L["Click to preview, Shift-click to link"], 0.5, 0.5, 0.5)
         end
     end
 
+    sourceTooltipWatch.items = waiting
+    if loading then
+        sourceTooltipWatch.wait = CACHE_POLL
+        sourceTooltipWatch:Show()
+    else
+        sourceTooltipWatch:Hide()
+    end
     FashionTooltip:Show()
 end
 
 function Transmog:SetLookTooltip(button, item)
-    button:SetScript("OnEnter", function()
-        Transmog.lookTooltipOwner = this
+    button:SetScript("OnEnter", function(owner)
+        Transmog.lookTooltipOwner = owner
         Transmog.lookTooltipItem = item
-        if Transmog.serverSupportsExtended and item.id ~= Transmog.HIDDEN_ITEM_ID and not Transmog.sourcesByItem[item.id] then
+        sourceTooltipWatch.items = nil
+        sourceTooltipWatch.deadline = GetTime() + CACHE_GIVE_UP
+        if item.missing and Transmog.serverSupportsExtended and item.id ~= Transmog.HIDDEN_ITEM_ID
+            and not Transmog.sourcesByItem[item.id] then
             Transmog.sourcesByItem[item.id] = { loading = true, list = {} }
             Transmog:aSend("GetSources:" .. item.id)
         end
-        Transmog:ShowLookTooltip(this, item)
+        Transmog:ShowLookTooltip(owner, item)
     end)
-    button:SetScript("OnLeave", function()
-        Transmog.lookTooltipOwner = nil
-        FashionTooltip:Hide()
+    button:SetScript("OnLeave", function(owner)
+        if Transmog.lookTooltipOwner == owner then
+            Transmog.lookTooltipOwner, Transmog.lookTooltipItem = nil, nil
+            sourceTooltipWatch.items = nil
+            sourceTooltipWatch:Hide()
+        end
+        if FashionTooltip:IsOwned(owner) then FashionTooltip:Hide() end
     end)
+    if self.lookTooltipOwner == button and FashionTooltip:IsOwned(button) then
+        if self.lookTooltipItem.id == item.id then
+            self.lookTooltipItem = item
+            self:ShowLookTooltip(button, item)
+        else
+            button:GetScript("OnLeave")(button)
+        end
+    end
 end
 
 -- "Sources:<item>:start", "Sources:<item>:<id>,<0|1>:...", "Sources:<item>:end".
@@ -589,13 +661,13 @@ function Transmog:OnSources(itemID, rest)
         entry.loading = true
     elseif rest == "end" then
         entry.loading = false
-        if self.lookTooltipOwner and self.lookTooltipItem and self.lookTooltipItem.id == itemID then
+        if lookTooltipActive(self) and self.lookTooltipItem.missing and self.lookTooltipItem.id == itemID then
+            sourceTooltipWatch.deadline = GetTime() + CACHE_GIVE_UP
             self:ShowLookTooltip(self.lookTooltipOwner, self.lookTooltipItem)
         end
     else
         for id, collected in string.gmatch(rest, "(%d+),(%d)") do
             table.insert(entry.list, { id = tonumber(id), collected = collected == "1" })
-            self:cacheItem(tonumber(id))
         end
     end
 end

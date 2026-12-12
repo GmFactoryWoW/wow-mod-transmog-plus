@@ -119,6 +119,7 @@ function Transmog:OnIllusionStatus(mainHand, offHand)
         self.illusionStatusFromServer[slot] = enchant
     end
     self:RefreshPendingGlows()
+    self:UpdateRemoveAllButton()
 end
 
 -- Same framing as the Items tab weapon tiles (ui/tile_camera.lua).
@@ -293,17 +294,5 @@ function Transmog:ApplyIllusionResult(success, serverSlot, enchant)
 
     self:RefreshPendingGlows()
 
-    if self.pendingApplyCount and self.pendingApplyCount > 0 then
-        self.pendingApplyCount = self.pendingApplyCount - 1
-    else
-        self.pendingApplyCount = 0
-    end
-
-    if self.pendingApplyCount <= 0 then
-        if success == 1 then
-            PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog")
-        end
-        self:transmogStatus()
-        self:calculateCost()
-    end
+    self:FinishApply(success)
 end

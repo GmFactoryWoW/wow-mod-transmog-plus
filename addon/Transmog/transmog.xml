@@ -783,8 +783,15 @@
                 </Anchors>
                 <NormalTexture file="Interface\Icons\INV_Enchant_Disenchant"/>
                 <PushedTexture file="Interface\Icons\INV_Enchant_Disenchant"/>
+                <DisabledTexture file="Interface\Icons\INV_Enchant_Disenchant"/>
                 <HighlightTexture file="Interface\Buttons\ButtonHilight-Square" alphaMode="ADD"/>
                 <Scripts>
+                    <OnLoad>
+                        local texture = this:GetDisabledTexture()
+                        texture:SetDesaturated(true)
+                        texture:SetVertexColor(0.55, 0.55, 0.55)
+                        this:Disable()
+                    </OnLoad>
                     <OnClick>
                         Transmog_RemoveAll()
                     </OnClick>
@@ -1009,6 +1016,19 @@
                         </Offset>
                     </Anchor>
                 </Anchors>
+                <Layers>
+                    <Layer level="ARTWORK">
+                        <FontString name="$parentBackpackCloakNote" inherits="GameFontNormalSmall" hidden="true">
+                            <Anchors>
+                                <Anchor point="RIGHT" relativePoint="LEFT">
+                                    <Offset>
+                                        <AbsDimension x="-10" y="0"/>
+                                    </Offset>
+                                </Anchor>
+                            </Anchors>
+                        </FontString>
+                    </Layer>
+                </Layers>
             </StatusBar>
             <Frame name="$parentFilters" hidden="true">
                 <Size>

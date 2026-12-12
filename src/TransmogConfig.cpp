@@ -35,7 +35,27 @@ namespace
 void Transmog::LoadConfig()
 {
     Enable = sConfigMgr->GetOption<bool>("Transmog.Enable", true);
-    PriceCopper = sConfigMgr->GetOption<uint32>("Transmog.PriceCopper", 1000);
+    PriceCopper = sConfigMgr->GetOption<uint32>("Transmog.PriceCopper", 10000);
+    CosmeticPriceCopper = sConfigMgr->GetOption<uint32>("Transmog.CosmeticPriceCopper", 1000);
+
+    CosmeticUnlockItem = CosmeticUnlockQuantity = 0;
+    HasFormUnlockStorage = bool(CharacterDatabase.Query(
+        "SELECT 1 FROM information_schema.tables "
+        "WHERE table_schema = DATABASE() AND table_name = 'mod_transmog_plus_form_unlocks'"));
+    if (sConfigMgr->GetOption<bool>("Transmog.CosmeticUnlockCurrency.Enable", false))
+    {
+        uint32 const item = sConfigMgr->GetOption<uint32>("Transmog.CosmeticUnlockCurrency.ItemID", 0);
+        uint32 const quantity = sConfigMgr->GetOption<uint32>("Transmog.CosmeticUnlockCurrency.Quantity", 1);
+        if (!item || !quantity || !sObjectMgr->GetItemTemplate(item))
+            LOG_ERROR("module", "mod-transmog-plus: cosmetic unlock currency needs an existing ItemID and a positive Quantity");
+        else if (!HasFormUnlockStorage)
+            LOG_ERROR("module", "mod-transmog-plus: import the forms character SQL before enabling cosmetic unlock purchases");
+        else
+        {
+            CosmeticUnlockItem = item;
+            CosmeticUnlockQuantity = quantity;
+        }
+    }
 
     Allowed = ParseEntryList(sConfigMgr->GetOption<std::string>("Transmog.Allowed", ""));
     NotAllowed = ParseEntryList(sConfigMgr->GetOption<std::string>("Transmog.NotAllowed", ""));

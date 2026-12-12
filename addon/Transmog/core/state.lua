@@ -13,6 +13,8 @@ Transmog.numTransmogs = {}
 Transmog.transmogDataFromServer = {}
 Transmog.transmogStatusFromServer = {}
 Transmog.transmogStatusToServer = {}
+Transmog.formPending = {}
+Transmog.costRequest = 0
 Transmog.tab = ''
 Transmog.equippedItems = {}
 Transmog.currentOutfit = nil
@@ -57,6 +59,7 @@ Transmog.backpackChosen = 0
 -- chosen look per form (0 = the default).
 Transmog.formList = {}
 Transmog.formChosen = {}
+Transmog.formDefaultPreviews = {}
 
 -- Sets tab state
 Transmog.collectedItems = {}
