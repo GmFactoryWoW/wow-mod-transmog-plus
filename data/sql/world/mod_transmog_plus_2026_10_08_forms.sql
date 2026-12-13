@@ -2,7 +2,7 @@
 -- Client models and custom displays are provided by the corresponding client patch.
 CREATE TABLE IF NOT EXISTS `mod_transmog_plus_forms` (
     `DisplayId` int(10) unsigned NOT NULL COMMENT 'CreatureDisplayInfo id from the client patch',
-    `Form` varchar(16) NOT NULL COMMENT 'bear, cat, travel, aquatic, flight, moonkin or tree',
+    `Form` varchar(16) NOT NULL COMMENT 'Form, totem element or summon kind used by the addon',
     `Name` varchar(80) NOT NULL,
     `UnlockPhase` tinyint(3) unsigned NOT NULL DEFAULT 0 COMMENT 'individual progression phase cleared (quest 66000+n); 0 = from the start',
     `PreviewCreature` int(10) unsigned NOT NULL DEFAULT 0 COMMENT 'creature_template entry with this display, for the addon preview',

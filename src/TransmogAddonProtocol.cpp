@@ -517,10 +517,11 @@ namespace TransmogAddon
 
     void SendBackpackStatus(Player* player)
     {
-        SendToClient(player, "BackpackStatus:" + std::to_string(sTransmog->GetChosenBackpack(player->GetGUID())));
+        Transmog::BackpackEntry const* chosen = sTransmog->GetChosenBackpack(player);
+        SendToClient(player, "BackpackStatus:" + std::to_string(chosen ? chosen->id : 0));
     }
 
-    // Every backpack, unlocked or not, in display order:
+    // Every backpack compatible with this character, in display order:
     // Send the cloak setting and the list between "Backpacks:start" and "Backpacks:end",
     // followed by the current choice. Backpacks being off sends nothing, so the addon hides the tab.
     void HandleGetBackpacks(Player* player, std::string const&)
@@ -534,6 +535,9 @@ namespace TransmogAddon
         SendToClient(player, sTransmog->BackpacksHideCloak ? "BackpackHideCloak:1" : "BackpackHideCloak:0");
         for (Transmog::BackpackEntry const& entry : sTransmog->backpacks)
         {
+            if (!entry.MatchesPlayer(player))
+                continue;
+
             std::string line = "Backpack:" + std::to_string(entry.id) + ":"
                 + (sTransmog->IsBackpackUnlocked(guid, entry.id) ? "1" : "0") + ":"
                 + std::to_string(entry.unlockPhase) + ":" + (entry.unlockItem ? "1" : "0") + ":"
@@ -595,7 +599,7 @@ namespace TransmogAddon
         SendToClient(player, "FormsUnlocked:" + std::to_string(phase) + ":delta");
     }
 
-    // "FormStatus:<form>=<display>,..." for every form (or totem element, or demon) of the
+    // "FormStatus:<form>=<display>,..." for every form, totem element or summon kind of the
     // player's class; 0 = the default look.
     void SendFormStatus(Player* player)
     {
@@ -613,16 +617,19 @@ namespace TransmogAddon
         SendToClient(player, line);
     }
 
-    // Every look of the player's class (druid forms, shaman totems, warlock demons), unlocked or
-    // not, in display order: "Forms:start:<phase>",
+    // Every class look, unlocked or not, in display order: "Forms:start:<phase>",
     // "FormDefault:<form>:<preview creature>", followed by
     // "Form:<display>:<unlocked>:<phase>:<form>:<preview creature>:<name>"..., "Forms:end", then
     // the choices. A look that also waits for a spell is followed by "FormSpell:<display>:<spell
     // id>": numbers only, so older addons' substring checks never match it, and the addon reads
     // the name from the client's Spell.dbc. The class's configuration controls whether the addon gets the tab.
-    void HandleGetForms(Player* player, std::string const&)
+    void HandleGetForms(Player* player, std::string const& args)
     {
         if (!sTransmog->FormClassEnabled(player->getClass()))
+            return;
+
+        // Older clients would display the druid picker for these two classes.
+        if ((player->getClass() == CLASS_MAGE || player->getClass() == CLASS_DEATH_KNIGHT) && args != "summons")
             return;
 
         // The tiles preview each look through a creature, and a 3.3.5 model frame only shows a

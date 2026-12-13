@@ -3,6 +3,12 @@ local L = Transmog.L
 
 local currencyTextLayoutConfigured = false
 
+local function SetApplyButtonText(key)
+    local button = TransmogFrameApplyButton
+    button:SetDisabledFontObject(key == "Change any Items" and GameFontDisableSmall or GameFontDisable)
+    button:SetText(L[key])
+end
+
 local function ConfigureCurrencyTextLayout()
     if currencyTextLayoutConfigured then
         return
@@ -32,7 +38,11 @@ unlockTimeout:SetScript("OnUpdate", function(frame, elapsed)
     frame:Hide()
     local pending = Transmog.pendingCosmeticUnlock
     Transmog.pendingCosmeticUnlock = nil
-    Transmog:aSend(pending.kind == "backpack" and "GetBackpacks" or "GetForms")
+    if pending.kind == "backpack" then
+        Transmog:aSend("GetBackpacks")
+    else
+        Transmog:RequestFormLooks()
+    end
     if TransmogFrame:IsVisible() then Transmog:calculateCost() end
 end)
 
@@ -89,7 +99,7 @@ function Transmog:UpdateCosmeticUnlockPrice()
     frame.quantity:SetText(self.cosmeticUnlockQuantity)
     frame.quantity:SetTextColor(1, affordable and 0.82 or 0.2, 0)
     frame:Show()
-    TransmogFrameApplyButton:SetText(L["Unlock Appearance"])
+    SetApplyButtonText("Unlock Appearance")
     if affordable and not self.pendingCosmeticUnlock and (self.pendingApplyCount or 0) == 0 then
         TransmogFrameApplyButton:Enable()
     else
@@ -193,7 +203,7 @@ function Transmog:calculateCost(to)
     self:HideCosmeticUnlockPrice()
     if self:IsPreviewingLockedLook() then
         TransmogFrameApplyButton:Disable()
-        TransmogFrameApplyButton:SetText(L["Apply Transmog"])
+        SetApplyButtonText("Apply Transmog")
         self:UpdateCosmeticUnlockPrice()
         return
     end
@@ -205,10 +215,10 @@ function Transmog:calculateCost(to)
     if transmogs + cosmetics == 0 then
         if resets > 0 then
             TransmogFrameApplyButton:Enable()
-            TransmogFrameApplyButton:SetText(L["Apply Reset"])
+            SetApplyButtonText("Apply Reset")
         else
+            SetApplyButtonText("Change any Items")
             TransmogFrameApplyButton:Disable()
-            TransmogFrameApplyButton:SetText(L["Change any Items"])
         end
 
     else
@@ -246,17 +256,17 @@ function Transmog:updateCost(cost, canPurchase, request)
     end
     self.waitingForCost = nil
     if not request and self.requiresCosmeticQuote then
-        TransmogFrameApplyButton:SetText(L["Appearance price unavailable"])
+        SetApplyButtonText("Appearance price unavailable")
         return
     end
     twfdebug("updateCost cost:" .. cost .. " canPurchase: " .. canPurchase)
 
     if canPurchase == 1 then
         TransmogFrameApplyButton:Enable()
-        TransmogFrameApplyButton:SetText(L["Apply Transmog"])
+        SetApplyButtonText("Apply Transmog")
     else
         TransmogFrameApplyButton:Disable()
-        TransmogFrameApplyButton:SetText(L["Not enough money"])
+        SetApplyButtonText("Not enough money")
     end
 
     if cost > 0 then

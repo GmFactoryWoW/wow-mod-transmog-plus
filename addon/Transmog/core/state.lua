@@ -31,6 +31,7 @@ Transmog.sourcesByItem = {}
 -- slot, equipped item and search; missingSeq tells a current answer from a stale one.
 Transmog.searchText = ""
 Transmog.showMissing = false
+Transmog.cosmeticMissing = {}
 Transmog.missingLooks = nil
 Transmog.missingSeq = 0
 -- Type and sort picks; they last until logout, closing the window keeps them. typeFilters is

@@ -362,3 +362,25 @@ Transmog.Totems.Enable = 1
 Transmog.Demons.Enable = 1
 
 ###################################################################################################
+#    MAGE AND DEATH KNIGHT SUMMONS
+#
+#    Transmog.MageElementals.Enable
+#        Description: Opens the Elementals tab for mages. The water elemental and its
+#                     permanent version share one appearance.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Transmog.DeathKnightSummons.Enable
+#        Description: Opens the Summons tab for death knights. Each choice applies to ghouls,
+#                     Army of the Dead ghouls, gargoyles or bloodworms, according to its kind.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+#
+#    Both tabs use the existing mod_transmog_plus_forms catalog. Additional models and
+#    catalog entries can be supplied separately.
+#
+
+Transmog.MageElementals.Enable = 1
+Transmog.DeathKnightSummons.Enable = 1
+
+###################################################################################################

@@ -290,6 +290,7 @@ function selectTransmogSlot(InventorySlotId, slotName)
     if Transmog.tab == 'forms' and InventorySlotId ~= -1 then
         Transmog.tab = 'items'
         Transmog:LeaveFormsView()
+        TransmogFrameFilters:Hide()
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
         TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
     end
@@ -297,6 +298,7 @@ function selectTransmogSlot(InventorySlotId, slotName)
     if Transmog.tab == 'backpacks' and InventorySlotId ~= -1 then
         Transmog.tab = 'items'
         Transmog:LeaveBackpacksView()
+        TransmogFrameFilters:Hide()
         Transmog:SetTabLook(TransmogFrameItemsButton, true)
         TransmogFrameItemsButtonText:SetText(HIGHLIGHT_FONT_COLOR_CODE .. L["Items"])
     end
@@ -486,6 +488,7 @@ function Transmog_switchTab(to)
 	twfdebug("Transmog_switchTab " .. to)
 
     Transmog.tab = to
+    TransmogFrameFilters:Hide()
     if to ~= 'illusions' then
         Transmog:LeaveIllusionsView()
     end
@@ -528,7 +531,6 @@ function Transmog_switchTab(to)
         Transmog:hideItems(true)
         Transmog:hidePagination()
         TransmogFrameCollected:Hide()
-        TransmogFrameFilters:Hide()
         TransmogFrameNoTransmogs:Hide()
         TransmogFrameSplash:Hide()
         TransmogFrameInstructions:Hide()
@@ -552,7 +554,6 @@ function Transmog_switchTab(to)
             TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetIllusionsTabActive(true)
-        TransmogFrameFilters:Hide()
 
         if TransmogSetsFrame then
             TransmogSetsFrame:Hide()
@@ -575,7 +576,6 @@ function Transmog_switchTab(to)
             TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetBackpacksTabActive(true)
-        TransmogFrameFilters:Hide()
 
         if TransmogSetsFrame then
             TransmogSetsFrame:Hide()
@@ -598,7 +598,6 @@ function Transmog_switchTab(to)
             TransmogFrameSetsButtonText:SetText(NORMAL_FONT_COLOR_CODE .. L["Sets"])
         end
         Transmog:SetFormsTabActive(true)
-        TransmogFrameFilters:Hide()
 
         if TransmogSetsFrame then
             TransmogSetsFrame:Hide()

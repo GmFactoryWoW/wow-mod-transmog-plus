@@ -10,7 +10,60 @@ INSERT INTO `npc_text_locale` (`ID`, `Locale`, `Text0_0`)
 SELECT 601084, 'frFR', 'Bonjour, $N. Souhaitez-vous modifier l''apparence de votre équipement ?'
 WHERE @NpcEntry IS NOT NULL;
 
-DELETE FROM `module_string_locale` WHERE `module`='mod-transmog-plus' AND `locale`='frFR' AND `id` BETWEEN 1 AND 36;
+-- Capital directions and map pins, keyed by the main world SQL.
+START TRANSACTION;
+DELETE FROM `npc_text_locale` WHERE `Locale` = 'frFR' AND `ID` BETWEEN 601085 AND 601094;
+INSERT INTO `npc_text_locale` (`ID`, `Locale`, `Text0_0`) VALUES
+-- Hurlevent
+(601085, 'frFR', 'Vous souhaitez donner une nouvelle allure à votre armure ? Le Tisse-dimension se tient près des'
+ ' marchands de tissus du quartier commerçant.$B$BJ''ai marqué l''endroit sur votre carte. Que la Lumière vous garde.'),
+-- Forgefer
+(601086, 'frFR', 'Par la barbe de Magni, un bel acier mérite une belle finition ! Cherchez le Tisse-dimension'
+ ' près de Ginny Longuebaie.$B$BJ''ai marqué l''endroit sur votre carte.'),
+-- Darnassus
+(601087, 'frFR', 'Même la lune ne présente pas le même visage à chaque nuit.$B$BSuivez le repère sur votre carte'
+ ' jusqu''au Tisse-dimension, voyageur. Qu''Élune éclaire vos pas.'),
+-- Exodar
+(601088, 'frFR', 'La Lumière prend mille couleurs en traversant un cristal. Le Tisse-dimension peut donner un'
+ ' nouvel éclat à votre armure.$B$BJ''ai marqué l''endroit sur votre carte. Que la Lumière vous guide.'),
+-- Orgrimmar
+(601089, 'frFR', 'Tu veux une armure qui fasse honneur à la Horde ? Va voir le Tisse-dimension près de Magenius.'
+ '$B$BJ''ai marqué l''endroit. Lok''tar !'),
+-- Pitons du Tonnerre
+(601090, 'frFR', 'Le vent tourne et la mesa demeure. Ton armure aussi peut changer d''allure sans perdre sa force.'
+ '$B$BLe Tisse-dimension se tient près de Hamuul Totem-runique. Que la Terre-Mère accompagne tes pas.'),
+-- Fossoyeuse
+(601091, 'frFR', 'Marre d''avoir l''air de tout juste sortir de terre ? À Fossoyeuse, ça arrive plus souvent'
+ ' qu''ailleurs.$B$BJ''ai marqué le Tisse-dimension sur votre carte. Tâchez de ne rien perdre en chemin.'),
+-- Lune-d'Argent
+(601092, 'frFR', 'Un enchantement de bon goût peut faire des merveilles pour une armure mal choisie.'
+ '$B$BLe Tisse-dimension se tient près de Zalle. J''ai marqué l''endroit sur votre carte.'),
+-- Shattrath
+(601093, 'frFR', 'Bien des peuples ont trouvé refuge à Shattrath, et chacun y a apporté son savoir-faire.'
+ '$B$BLe Tisse-dimension se tient dans la Ville basse, près du marchand des vents Lathrai.'),
+-- Dalaran
+(601094, 'frFR', 'Changer l''apparence de l''acier sans troubler ses enchantements exige un sortilège délicat.'
+ '$B$BLe Tisse-dimension se trouve en surface, près d''Abra Cadabra. J''ai marqué l''endroit sur votre carte.');
+
+DELETE FROM `points_of_interest_locale` WHERE `locale` = 'frFR' AND `ID` BETWEEN 10110 AND 10119;
+INSERT INTO `points_of_interest_locale` (`ID`, `locale`, `Name`, `VerifiedBuild`)
+SELECT `ID`, 'frFR', 'Transmogrificateur', 0 FROM `points_of_interest` WHERE `ID` BETWEEN 10110 AND 10119;
+
+DELETE FROM `gossip_menu_option_locale`
+WHERE `Locale` = 'frFR' AND EXISTS (
+    SELECT 1 FROM `gossip_menu_option` AS `menu`
+    WHERE `menu`.`MenuID` = `gossip_menu_option_locale`.`MenuID`
+      AND `menu`.`OptionID` = `gossip_menu_option_locale`.`OptionID`
+      AND `menu`.`ActionMenuID` BETWEEN 601085 AND 601094
+      AND `menu`.`ActionPoiID` = 10110 + `menu`.`ActionMenuID` - 601085
+);
+INSERT INTO `gossip_menu_option_locale` (`MenuID`, `OptionID`, `Locale`, `OptionText`)
+SELECT `MenuID`, `OptionID`, 'frFR', 'Transmogrificateur'
+FROM `gossip_menu_option`
+WHERE `ActionMenuID` BETWEEN 601085 AND 601094 AND `ActionPoiID` = 10110 + `ActionMenuID` - 601085;
+COMMIT;
+
+DELETE FROM `module_string_locale` WHERE `module`='mod-transmog-plus' AND `locale`='frFR' AND `id` BETWEEN 1 AND 37;
 INSERT INTO `module_string_locale` (`module`, `id`, `locale`, `string`)
 SELECT `base`.`module`, `fr`.`id`, 'frFR', `fr`.`string`
 FROM (
@@ -50,6 +103,7 @@ FROM (
   UNION ALL SELECT 34, 'Sac à dos kaldorei'
   UNION ALL SELECT 35, 'Sac du marchand rohart'
   UNION ALL SELECT 36, 'Sac à dos du voyageur radieux'
+  UNION ALL SELECT 37, 'apparence(s) d''invocation débloquée(s). Retrouvez-les dans la fenêtre de transmogrification.'
 ) AS `fr`
 INNER JOIN `module_string` AS `base` ON `base`.`module` = 'mod-transmog-plus' AND `base`.`id` = `fr`.`id`;
 

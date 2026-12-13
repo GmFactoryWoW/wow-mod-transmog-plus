@@ -1,6 +1,10 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
 
     <GameTooltip name="FashionTooltip" inherits="GameTooltipTemplate" parent="UIParent" hidden="true"/>
+    <Button name="TransmogOutfitActionButtonTemplate" inherits="UIPanelCloseButton" virtual="true">
+        <HitRectInsets left="4" right="4" top="4" bottom="4"/>
+        <DisabledTexture file="Interface\Buttons\UI-Panel-MinimizeButton-Disabled"/>
+    </Button>
     <Frame name="TransmogFrameLookTemplate" virtual="true">
         <Size>
             <AbsDimension x="90" y="110"/>
@@ -667,34 +671,98 @@
                     </OnLeave>
                 </Scripts>
             </Button>
-            <Button name="$parentSaveOutfit" inherits="UIPanelButtonTemplate2"
-                    text="TRANSMOG_LABEL_SAVE" topLevel="true">
-                <Size>
-                    <AbsDimension x="60" y="24"/>
-                </Size>
+            <Button name="$parentSaveOutfit" inherits="TransmogOutfitActionButtonTemplate">
                 <Anchors>
-                    <Anchor point="LEFT" relativeTo="$parentOutfits" relativePoint="RIGHT">
-                        <Offset>
-                            <AbsDimension x="-15" y="2"/>
-                        </Offset>
-                    </Anchor>
+                    <Anchor point="LEFT" relativeTo="$parentOutfitsButton" relativePoint="RIGHT" x="0" y="-1"/>
                 </Anchors>
+                <Frames>
+                    <!-- The native button states have the X baked in. Draw the disk above all of them. -->
+                    <Frame parentKey="Icon" setAllPoints="true" enableMouse="false">
+                        <Layers>
+                            <Layer level="BACKGROUND">
+                                <Texture parentKey="Background">
+                                    <Size x="14" y="14"/>
+                                    <Anchors>
+                                        <Anchor point="CENTER" x="-1" y="-1"/>
+                                    </Anchors>
+                                    <Color r="0.30" g="0.045" b="0.02" a="1"/>
+                                </Texture>
+                            </Layer>
+                            <Layer level="BORDER">
+                                <Texture parentKey="Rim">
+                                    <Size x="12" y="12"/>
+                                    <Anchors>
+                                        <Anchor point="CENTER" x="-1" y="-1"/>
+                                    </Anchors>
+                                    <Color r="0.30" g="0.17" b="0.05" a="1"/>
+                                </Texture>
+                            </Layer>
+                            <Layer level="ARTWORK">
+                                <Texture parentKey="Body">
+                                    <Size x="10" y="10"/>
+                                    <Anchors>
+                                        <Anchor point="CENTER" x="-1" y="-1"/>
+                                    </Anchors>
+                                    <Color r="0.96" g="0.74" b="0.34" a="1"/>
+                                </Texture>
+                            </Layer>
+                            <Layer level="OVERLAY">
+                                <Texture>
+                                    <Size x="5" y="3"/>
+                                    <Anchors>
+                                        <Anchor point="CENTER" x="0" y="2"/>
+                                    </Anchors>
+                                    <Color r="0.18" g="0.14" b="0.08" a="1"/>
+                                </Texture>
+                                <Texture parentKey="Label">
+                                    <Size x="6" y="4"/>
+                                    <Anchors>
+                                        <Anchor point="CENTER" x="-1" y="-3"/>
+                                    </Anchors>
+                                    <Color r="0.60" g="0.45" b="0.25" a="1"/>
+                                </Texture>
+                            </Layer>
+                        </Layers>
+                    </Frame>
+                </Frames>
                 <Scripts>
+                    <OnLoad>
+                        self.Icon:SetFrameLevel(self:GetFrameLevel() + 1);
+                    </OnLoad>
+                    <OnEnter>
+                        if self:IsEnabled() == 1 then
+                            GameTooltip:SetOwner(self, "ANCHOR_TOP");
+                            GameTooltip:SetText(TRANSMOG_LABEL_SAVE);
+                        end
+                    </OnEnter>
+                    <OnLeave>
+                        if GameTooltip:IsOwned(self) then
+                            GameTooltip:Hide();
+                        end
+                    </OnLeave>
+                    <OnEnable>
+                        self.Icon.Background:SetTexture(0.30, 0.045, 0.02, 1);
+                        self.Icon.Rim:SetTexture(0.30, 0.17, 0.05, 1);
+                        self.Icon.Body:SetTexture(0.96, 0.74, 0.34, 1);
+                        self.Icon.Label:SetTexture(0.60, 0.45, 0.25, 1);
+                    </OnEnable>
+                    <OnDisable>
+                        if GameTooltip:IsOwned(self) then
+                            GameTooltip:Hide();
+                        end
+                        self.Icon.Background:SetTexture(0.15, 0.15, 0.15, 1);
+                        self.Icon.Rim:SetTexture(0.22, 0.22, 0.22, 1);
+                        self.Icon.Body:SetTexture(0.53, 0.53, 0.53, 1);
+                        self.Icon.Label:SetTexture(0.35, 0.35, 0.35, 1);
+                    </OnDisable>
                     <OnClick>
                         Transmog_SaveOutfit()
                     </OnClick>
                 </Scripts>
             </Button>
-            <Button name="$parentDeleteOutfit">
-                <Size>
-                    <AbsDimension x="32" y="32"/>
-                </Size>
+            <Button name="$parentDeleteOutfit" inherits="TransmogOutfitActionButtonTemplate">
                 <Anchors>
-                    <Anchor point="LEFT" relativeTo="$parentSaveOutfit" relativePoint="RIGHT">
-                        <Offset>
-                            <AbsDimension x="-7" y="-1"/>
-                        </Offset>
-                    </Anchor>
+                    <Anchor point="LEFT" relativeTo="$parentSaveOutfit" relativePoint="RIGHT" x="-8" y="0"/>
                 </Anchors>
                 <Scripts>
                     <OnEnter>
@@ -710,10 +778,6 @@
                         end
                     </OnClick>
                 </Scripts>
-                <NormalTexture file="Interface\Buttons\CancelButton-Up"/>
-                <PushedTexture file="Interface\Buttons\CancelButton-Down"/>
-                <DisabledTexture file="Interface\Buttons\CancelButton-Up"/>
-                <HighlightTexture file="Interface\Buttons\CancelButton-Highlight" alphaMode="ADD"/>
             </Button>
             <Button name="$parentRevert" hidden="false" text="" topLevel="true">
                 <NormalTexture name="$parentNormalTexture" file="Interface\AddOns\Transmog\assets\revert">
@@ -1152,10 +1216,7 @@
                                 TransmogFilters_OnMissingClick(this)
                             </OnClick>
                             <OnEnter>
-                                GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
-                                GameTooltip:SetText(Transmog.L["Missing appearances"])
-                                GameTooltip:AddLine(Transmog.L.MissingFilterDescription, 1, 1, 1, true)
-                                GameTooltip:Show()
+                                TransmogFilters_OnMissingEnter(this)
                             </OnEnter>
                             <OnLeave>
                                 GameTooltip:Hide()

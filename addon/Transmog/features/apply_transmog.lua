@@ -140,7 +140,7 @@ applyTimeout:SetScript("OnUpdate", function(frame, elapsed)
     Transmog:aSend("GetTransmogStatus")
     if Transmog.serverSupportsIllusions then Transmog:aSend("GetIllusions") end
     if Transmog.serverSupportsBackpacks then Transmog:aSend("GetBackpacks") end
-    if Transmog.serverSupportsForms then Transmog:aSend("GetForms") end
+    if Transmog.serverSupportsForms then Transmog:RequestFormLooks() end
     Transmog:calculateCost()
 end)
 

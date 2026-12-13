@@ -23,8 +23,7 @@
 // shaman picks one look per element in the Totems tab, and it goes on the totem when the core
 // gives it the race's stock model.
 //
-// Warlock demon looks too, with the seven demons in place of the forms: the warlock picks one look
-// per demon in the Demons tab, and it goes on the demon whenever it wears its own model.
+// Demons, mage elementals and death knight summons share the guardian appearance hooks.
 
 namespace
 {
@@ -48,24 +47,44 @@ namespace
     constexpr char const* FORM_KIND_NAMES[Transmog::FORM_KIND_COUNT] = {
         "bear", "cat", "travel", "aquatic", "flight", "moonkin", "tree",
         "fire", "earth", "water", "air",
-        "imp", "voidwalker", "succubus", "felhunter", "felguard", "infernal", "doomguard"
+        "imp", "voidwalker", "succubus", "felhunter", "felguard", "infernal", "doomguard",
+        "waterelemental", "ghoul", "armyghoul", "gargoyle", "bloodworm"
     };
 
-    // The warlock's demons, by creature entry.
-    struct DemonKind
+    struct SummonKind
     {
         uint32 entry;
         Transmog::FormKind kind;
     };
-    constexpr DemonKind DEMON_KINDS[] = {
+    // The first entry for a kind also supplies the stock preview on the client.
+    constexpr SummonKind SUMMON_KINDS[] = {
         { 416,   Transmog::FORM_KIND_DEMON_IMP },
         { 1860,  Transmog::FORM_KIND_DEMON_VOIDWALKER },
         { 1863,  Transmog::FORM_KIND_DEMON_SUCCUBUS },
         { 417,   Transmog::FORM_KIND_DEMON_FELHUNTER },
         { 17252, Transmog::FORM_KIND_DEMON_FELGUARD },
         { 89,    Transmog::FORM_KIND_DEMON_INFERNAL },
-        { 11859, Transmog::FORM_KIND_DEMON_DOOMGUARD }
+        { 11859, Transmog::FORM_KIND_DEMON_DOOMGUARD },
+        { 510,   Transmog::FORM_KIND_WATER_ELEMENTAL },
+        { 37994, Transmog::FORM_KIND_WATER_ELEMENTAL }, // Glyph of Eternal Water
+        { 26125, Transmog::FORM_KIND_GHOUL },
+        { 24207, Transmog::FORM_KIND_ARMY_GHOUL },
+        { 27829, Transmog::FORM_KIND_GARGOYLE },
+        { 28017, Transmog::FORM_KIND_BLOODWORM }
     };
+
+    Transmog::FormKind FormKindOfSummon(uint32 entry)
+    {
+        for (SummonKind const& summon : SUMMON_KINDS)
+            if (summon.entry == entry)
+                return summon.kind;
+        return Transmog::FORM_KIND_NONE;
+    }
+
+    bool IsSummonClass(uint8 playerClass)
+    {
+        return playerClass == CLASS_WARLOCK || playerClass == CLASS_MAGE || playerClass == CLASS_DEATH_KNIGHT;
+    }
 
     // Individual progression phases are quests base+1 .. base+MAX_PHASE.
     constexpr uint8 MAX_PHASE = 18;
@@ -128,18 +147,14 @@ Transmog::FormKind Transmog::FormKindOfTotemSlot(uint32 slot)
     return FormKind(FORM_KIND_TOTEM_FIRE + (slot - SUMMON_SLOT_TOTEM_FIRE));
 }
 
-Transmog::FormKind Transmog::FormKindOfDemon(uint32 entry)
-{
-    for (DemonKind const& demon : DEMON_KINDS)
-        if (demon.entry == entry)
-            return demon.kind;
-    return FORM_KIND_NONE;
-}
-
 uint8 Transmog::FormKindClass(FormKind kind)
 {
     if (kind >= FORM_KIND_COUNT)
         return CLASS_NONE;
+    if (kind >= FORM_KIND_GHOUL)
+        return CLASS_DEATH_KNIGHT;
+    if (kind == FORM_KIND_WATER_ELEMENTAL)
+        return CLASS_MAGE;
     if (kind >= FORM_KIND_DEMON_IMP)
         return CLASS_WARLOCK;
     return kind >= FORM_KIND_TOTEM_FIRE ? CLASS_SHAMAN : CLASS_DRUID;
@@ -150,9 +165,11 @@ uint32 Transmog::GetDefaultFormPreview(Player* player, FormKind kind) const
     switch (FormKindClass(kind))
     {
         case CLASS_WARLOCK:
-            for (DemonKind const& demon : DEMON_KINDS)
-                if (demon.kind == kind)
-                    return demon.entry;
+        case CLASS_MAGE:
+        case CLASS_DEATH_KNIGHT:
+            for (SummonKind const& summon : SUMMON_KINDS)
+                if (summon.kind == kind)
+                    return summon.entry;
             return 0;
         case CLASS_SHAMAN:
         {
@@ -188,6 +205,8 @@ bool Transmog::FormClassEnabled(uint8 playerClass) const
         case CLASS_DRUID:   return FormsEnable;
         case CLASS_SHAMAN:  return TotemsEnable;
         case CLASS_WARLOCK: return DemonsEnable;
+        case CLASS_MAGE: return MageElementalsEnable;
+        case CLASS_DEATH_KNIGHT: return DeathKnightSummonsEnable;
         default:            return false;
     }
 }
@@ -210,7 +229,7 @@ std::string_view Transmog::FormEntry::GetName(LocaleConstant locale) const
 void Transmog::LoadForms()
 {
     forms.clear();
-    if (!FormsEnable && !TotemsEnable && !DemonsEnable)
+    if (!FormsEnable && !TotemsEnable && !DemonsEnable && !MageElementalsEnable && !DeathKnightSummonsEnable)
         return;
 
     QueryResult result = WorldDatabase.Query("SELECT f.DisplayId, f.Form, f.Name, f.UnlockPhase, f.PreviewCreature, IFNULL(s.SpellId, 0) "
@@ -218,7 +237,7 @@ void Transmog::LoadForms()
         "ORDER BY f.SortOrder, f.DisplayId");
     if (!result)
     {
-        LOG_WARN("module", "mod-transmog-plus: no form, totem or demon looks found in mod_transmog_plus_forms");
+        LOG_WARN("module", "mod-transmog-plus: no class appearances found in mod_transmog_plus_forms");
         return;
     }
 
@@ -250,7 +269,7 @@ void Transmog::LoadForms()
         forms.push_back(std::move(entry));
     } while (result->NextRow());
 
-    LOG_INFO("module", "mod-transmog-plus: {} form, totem and demon looks loaded", forms.size());
+    LOG_INFO("module", "mod-transmog-plus: {} class appearances loaded", forms.size());
 }
 
 Transmog::FormEntry const* Transmog::GetForm(uint32 displayId, FormKind kind) const
@@ -409,10 +428,10 @@ TransmogApplyResult Transmog::ApplyForm(Player* player, FormKind kind, uint32 di
         return TransmogApplyResult::Success;
     }
 
-    // A demon of that kind is out: change it now.
-    if (FormKindClass(kind) == CLASS_WARLOCK)
+    // Update summons that are already active.
+    if (IsSummonClass(player->getClass()))
     {
-        ApplyDemonLooks(player);
+        ApplySummonLooks(player);
         return TransmogApplyResult::Success;
     }
 
@@ -523,43 +542,35 @@ void Transmog::ApplyTotemLook(Unit* totem, uint32 displayId)
     totem->SetUInt32Value(UNIT_FIELD_DISPLAYID, look);
 }
 
-// A warlock's demon wears the look picked for its kind. Runs when the demon's stats are set (it is
-// summoned, comes back after a flight or a login, or levels), when the core gives it its own model
-// back, and when the warlock picks a look. Only the demon's own model and this kind's looks are
-// swapped, so a transform is left alone.
-void Transmog::ApplyDemonLook(Creature* demon)
+// Swap the summon model while preserving any temporary transformation.
+void Transmog::ApplySummonLook(Player* owner, Creature* summon)
 {
-    FormKind kind = FormKindOfDemon(demon->GetEntry());
-    if (kind == FORM_KIND_NONE)
+    FormKind const kind = FormKindOfSummon(summon->GetEntry());
+    if (kind == FORM_KIND_NONE || owner->getClass() != FormKindClass(kind) || !Tracked(owner))
         return;
 
-    Player* owner = ObjectAccessor::GetPlayer(*demon, demon->GetOwnerGUID());
-    if (!owner || owner->getClass() != CLASS_WARLOCK || !Tracked(owner))
-        return;
-
-    uint32 stock = demon->GetNativeDisplayId();
-    uint32 worn = demon->GetDisplayId();
+    uint32 const stock = summon->GetNativeDisplayId();
+    uint32 const worn = summon->GetDisplayId();
     if (worn != stock && !GetForm(worn, kind))
         return;
 
-    // No look, or one whose phase the character no longer has (an individual progression reset):
-    // the demon's own model.
+    // Restore the native model when the selected look is unavailable.
     uint32 look = GetChosenForm(owner->GetGUID(), kind);
     FormEntry const* entry = look ? GetForm(look, kind) : nullptr;
     if (!entry || !IsFormUnlocked(owner, *entry))
         look = stock;
 
-    // Not SetDisplayId: that would come back through the hook, and it resets the demon's size.
+    // Keep the summon scale and avoid re-entering the display hook.
     if (look != worn)
-        demon->SetUInt32Value(UNIT_FIELD_DISPLAYID, look);
+        summon->SetUInt32Value(UNIT_FIELD_DISPLAYID, look);
 }
 
-void Transmog::ApplyDemonLooks(Player* player)
+void Transmog::ApplySummonLooks(Player* player)
 {
     for (Unit* controlled : player->m_Controlled)
-        if (Creature* demon = controlled->ToCreature())
-            if (demon->GetOwnerGUID() == player->GetGUID())
-                ApplyDemonLook(demon);
+        if (Creature* summon = controlled->ToCreature())
+            if (summon->GetOwnerGUID() == player->GetGUID())
+                ApplySummonLook(player, summon);
 }
 
 // After a phase is cleared: how many looks it opened up, in chat and to the addon.
@@ -579,6 +590,13 @@ void Transmog::AnnounceFormUnlocks(Player* player, uint8 phase)
         text = LANG_TRANSMOG_TOTEMS_UNLOCKED;
     else if (player->getClass() == CLASS_WARLOCK)
         text = LANG_TRANSMOG_DEMONS_UNLOCKED;
+    else if (IsSummonClass(player->getClass()))
+    {
+        // A server can be upgraded before the catalog and its localized messages are installed.
+        if (!sObjectMgr->GetModuleString("mod-transmog-plus", LANG_TRANSMOG_SUMMONS_UNLOCKED))
+            return;
+        text = LANG_TRANSMOG_SUMMONS_UNLOCKED;
+    }
 
     WorldSession* session = player->GetSession();
     ChatHandler(session).PSendSysMessage("|cffff80ff{}|r {}", count, GetUnlockMessage(session, text));
@@ -626,9 +644,8 @@ public:
         // Shapeshift auras come back before this state exists: put the look on now.
         if (Transmog::FormKindOf(player->GetShapeshiftForm()) != Transmog::FORM_KIND_NONE)
             player->RestoreDisplayId();
-        // So does the warlock's demon.
-        if (player->getClass() == CLASS_WARLOCK)
-            sTransmog->ApplyDemonLooks(player);
+        if (IsSummonClass(player->getClass()))
+            sTransmog->ApplySummonLooks(player);
     }
 
     void OnPlayerLogout(Player* player) override
@@ -647,8 +664,8 @@ public:
     // login, or levelled.
     void OnPlayerAfterGuardianInitStatsForLevel(Player* player, Guardian* guardian) override
     {
-        if (player->getClass() == CLASS_WARLOCK && Tracked(player))
-            sTransmog->ApplyDemonLook(guardian);
+        if (IsSummonClass(player->getClass()))
+            sTransmog->ApplySummonLook(player, guardian);
     }
 
     // Individual progression records a cleared phase by rewarding quest base+phase.
@@ -690,13 +707,12 @@ public:
             return;
         }
 
-        // A demon given its own model back (a transform ended). While it is being made it has no
-        // owner yet: OnPlayerAfterGuardianInitStatsForLevel covers that.
+        // A summon given its own model back after a transform.
         if (Creature* creature = unit->ToCreature())
         {
-            if (sTransmog->Enable && sTransmog->DemonsEnable
-                && displayId == creature->GetNativeDisplayId() && creature->GetOwnerGUID().IsPlayer())
-                sTransmog->ApplyDemonLook(creature);
+            if (sTransmog->Enable && displayId == creature->GetNativeDisplayId() && creature->GetOwnerGUID().IsPlayer())
+                if (Player* owner = ObjectAccessor::GetPlayer(*creature, creature->GetOwnerGUID()))
+                    sTransmog->ApplySummonLook(owner, creature);
             return;
         }
 

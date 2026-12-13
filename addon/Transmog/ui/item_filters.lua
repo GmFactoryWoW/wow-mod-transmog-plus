@@ -440,19 +440,60 @@ Transmog.searchDelay:SetScript("OnUpdate", function()
     end
 end)
 
+function Transmog:ShowAppearanceFilters()
+    if self.tab == 'items' then
+        TransmogFrameFiltersSearch:Show()
+        TransmogFrameFiltersSort:Show()
+        self:UpdateFilterButtons()
+        TransmogFrameFiltersMissing:SetChecked(self.showMissing)
+    else
+        TransmogFrameFiltersSearch:ClearFocus()
+        TransmogFrameFiltersSearch:Hide()
+        TransmogFrameFiltersType:Hide()
+        TransmogFrameFiltersSort:Hide()
+        TransmogFrameFiltersMissing:SetChecked(self.cosmeticMissing[self.tab] or false)
+    end
+    TransmogFrameFilters:Show()
+end
+
+function TransmogFilters_OnMissingEnter(checkButton)
+    GameTooltip:SetOwner(checkButton, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L["Missing appearances"])
+    GameTooltip:AddLine(Transmog.tab == 'items' and L.MissingFilterDescription
+        or L.CosmeticMissingFilterDescription, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
 function TransmogFilters_OnMissingClick(checkButton)
-    Transmog.showMissing = checkButton:GetChecked() and true or false
-    PlaySound(Transmog.showMissing and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
+    local missing = checkButton:GetChecked() and true or false
+    PlaySound(missing and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
     Transmog.currentPage = 1
-    if Transmog.currentTransmogSlot and Transmog.tab == 'items' then
-        -- Reselecting the slot also clears a preview left by clicking a missing look.
-        selectTransmogSlot(Transmog.currentTransmogSlot, Transmog.currentTransmogSlotName)
+    local tab = Transmog.tab
+    if tab == 'items' then
+        Transmog.showMissing = missing
+        if Transmog.currentTransmogSlot then
+            -- Reselecting the slot clears the preview of a missing look.
+            selectTransmogSlot(Transmog.currentTransmogSlot, Transmog.currentTransmogSlotName)
+        end
+    elseif tab == 'backpacks' or tab == 'forms' then
+        Transmog.cosmeticMissing[tab] = missing
+        if not missing and (Transmog.lockedBackpackPreview or Transmog.lockedFormPreview) then
+            Transmog.lockedBackpackPreview = nil
+            Transmog.lockedFormPreview = nil
+            Transmog:calculateCost()
+        end
+        if tab == 'backpacks' then
+            Transmog:RenderBackpacks()
+        else
+            Transmog:RenderForms()
+        end
     end
 end
 
 -- Closing the window starts the next visit unfiltered.
 function Transmog:ResetItemFilters()
     self.showMissing = false
+    self.cosmeticMissing = {}
     self.missingLooks = nil
     self.searchDelay:Hide()
     TransmogFrameFiltersMissing:SetChecked(false)

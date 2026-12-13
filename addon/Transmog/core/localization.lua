@@ -17,8 +17,7 @@ local defaults = {
     "incompatible or empty slot).",
   IllusionFailed = "|cffff4444[Transmog]|r Failed to apply the illusion (not collected, not a " ..
     "weapon, or not enough money).",
-  FormsUnavailable = "|cffff4444[Transmog]|r Form, totem and demon looks are for druids, shamans " ..
-    "and warlocks, on realms that have them.",
+  FormsUnavailable = "|cffff4444[Transmog]|r Class appearances are unavailable on this realm.",
   OutfitLimitReached = "|cffff4444[Transmog]|r Outfit '%s' was not saved: your account has too many " ..
     "outfits. Delete one and save it again.",
   SetPartiallyStaged = "|cff00ff00[Transmog]|r Staged %d pieces of |cffa335ee[%s]|r (%d uncollected " ..
@@ -34,6 +33,7 @@ local defaults = {
   ChooseSlotForCamera = "Open the transmog window and choose an equipment slot before adjusting the preview.",
   CameraUsage = "Camera arguments: <depth> <side> <height> [rotation], or reset.",
   MissingFilterDescription = "Show the looks this item could use that you haven't collected yet.",
+  CosmeticMissingFilterDescription = "Include locked appearances in the collection.",
 }
 
 local translations = GetLocale() == "frFR" and {
@@ -116,6 +116,13 @@ local translations = GetLocale() == "frFR" and {
   ["Delete Outfit"] = "Supprimer la tenue",
   ["Delete Outfit ?"] = "Supprimer cette tenue ?",
   ["Demons"] = "Démons",
+  ["Elementals"] = "Élémentaires",
+  ["Summons"] = "Invocations",
+  ["Water Elemental"] = "Élémentaire d’eau",
+  ["Ghoul"] = "Goule",
+  ["Army of the Dead"] = "Armée des morts",
+  ["Gargoyle"] = "Gargouille",
+  ["Bloodworm"] = "Ver de sang",
   -- Appearance names from the wow-mod-retail-warlock-pets catalog.
   ["Imp (Jade)"] = "Diablotin (jade)",
   ["Imp (Red)"] = "Diablotin (rouge)",
@@ -655,6 +662,7 @@ local translations = GetLocale() == "frFR" and {
   ["Rogue"] = "Voleur",
   ["Rogue / Druid"] = "Voleur / Druide",
   ["Save"] = "Enregistrer",
+  ["Save Outfit"] = "Enregistrer la tenue",
   ["Search"] = "Rechercher",
   ["Select an Outfit"] = "Choisir une tenue",
   ChooseIllusion = "Sélectionnez une arme équipée pour choisir son illusion.\nLes illusions se " ..
@@ -671,6 +679,7 @@ local translations = GetLocale() == "frFR" and {
   ["Show only one armor or weapon type."] = "Afficher un seul type d’armure ou d’arme.",
   MissingFilterDescription = "Afficher les apparences compatibles que vous n’avez pas encore " ..
     "collectionnées.",
+  CosmeticMissingFilterDescription = "Inclure les apparences verrouillées dans la liste.",
   ["Show the weapon's own enchant."] = "Afficher l’enchantement d’origine de l’arme.",
   ["Sigils"] = "Cachets",
   ["Sort By"] = "Trier par",
@@ -789,9 +798,7 @@ local translations = GetLocale() == "frFR" and {
     "collection, votre arme et vos fonds.",
   ApplyFailed = "|cffff4444[Transmog]|r Impossible de transmogrifier. L’apparence est " ..
     "incompatible ou l’emplacement est vide.",
-  FormsUnavailable = "|cffff4444[Transmog]|r Les apparences de formes, de totems et de démons " ..
-    "sont réservées aux druides, chamans et démonistes sur les royaumes où elles " ..
-    "sont disponibles.",
+  FormsUnavailable = "|cffff4444[Transmog]|r Les apparences de classe sont indisponibles sur ce royaume.",
   ["|cffff4444[Transmog]|r Illusions aren't available on this realm yet."] =
     "|cffff4444[Transmog]|r Les illusions ne sont pas disponibles sur ce royaume.",
   NoCompatibleSetPieces = "|cffff4444[Transmog]|r Aucune apparence collectionnée de [%s] n’est " ..
@@ -816,7 +823,7 @@ TRANSMOG_LABEL_TEST = L["Test"]
 TRANSMOG_LABEL_CLOSE = L["Close"]
 TRANSMOG_LABEL_PAGE_ONE = L["Page 1"]
 TRANSMOG_LABEL_OUTFITS = L["Outfits"]
-TRANSMOG_LABEL_SAVE = L["Save"]
+TRANSMOG_LABEL_SAVE = L["Save Outfit"]
 TRANSMOG_LABEL_SEARCH = L["Search"]
 TRANSMOG_LABEL_ALL_TYPES = L["All Types"]
 TRANSMOG_LABEL_DEFAULT_SORT = L["Sort: Default"]

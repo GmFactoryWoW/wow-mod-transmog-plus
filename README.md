@@ -77,6 +77,11 @@ it collects appearances the retail way (see below) and ships a migration from mo
   | [wow-mod-retail-druid-forms](https://github.com/buildthehomelab/wow-mod-retail-druid-forms) | 269 druid forms, including four Claws of Shirvallah looks |
   | [wow-mod-retail-shaman-totems](https://github.com/buildthehomelab/wow-mod-retail-shaman-totems) | 80 totem looks |
   | [wow-mod-retail-warlock-pets](https://github.com/buildthehomelab/wow-mod-retail-warlock-pets) | 74 demon looks |
+- Mages get the **Elementals** tab and death knights get the **Summons** tab, enabled by
+  `Transmog.MageElementals.Enable` and `Transmog.DeathKnightSummons.Enable`. The built-in
+  previews use the original WotLK creatures. To supply additional looks, use the existing
+  `mod_transmog_plus_forms` table with a valid `DisplayId` and a matching `PreviewCreature`.
+  The catalog keys are `waterelemental`, `ghoul`, `armyghoul`, `gargoyle`, and `bloodworm`.
 - Looks that come with a spell: a row in the world table `mod_transmog_plus_form_spells`
   (`DisplayId`, `SpellId`) makes a look wait for that spell as well as its phase, so a mount can
   bring its form look along: [wow-mod-retail-pets](https://github.com/buildthehomelab/wow-mod-retail-pets)'
@@ -138,7 +143,7 @@ The screenshot shows the original artwork. The current version adds tabs and fil
 2. Re-run CMake and build.
 3. Copy `conf/mod_transmog_plus.conf.dist` to `mod_transmog_plus.conf` and adjust as needed.
 4. Import the SQL files manually, or let AzerothCore auto-import them on next server start.
-5. (Optional) To spawn the Transmog NPC in-game: `.npc add 190012`
+5. The world SQL places the Warpweaver in all ten WotLK capitals. Use `.npc add 190012` for additional locations.
 
 Addon installation (optional): copy the `addon/Transmog/` folder to your client's
 `Interface/AddOns/` directory.
@@ -149,8 +154,9 @@ Addon installation (optional): copy the `addon/Transmog/` folder to your client'
    Pour une installation manuelle, importez
    les fichiers de `data/sql/world/` dans la base world par ordre de nom, en terminant par
    [la traduction française](data/sql/world/mod_transmog_plus_world_frFR.sql).
-2. Avec un compte MJ, placez votre personnage à l’endroit où vous voulez installer le PNJ et
-   tapez `.npc add 190012`. Parlez au Tisse-dimension pour transmogrifier votre équipement.
+2. Le [SQL principal](data/sql/world/mod_transmog_plus_world.sql) place le Tisse-dimension dans les dix capitales.
+   L’option **Transmogrificateur** dans le menu des gardes indique son emplacement sur la carte.
+   La commande MJ `.npc add 190012` permet d’en placer un ailleurs.
 3. Copiez le dossier `addon/Transmog/` dans `Interface/AddOns/` de votre client 3.3.5a et
    relancez le client. Le client `frFR` sélectionne automatiquement les textes français.
 

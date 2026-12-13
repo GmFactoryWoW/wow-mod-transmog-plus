@@ -108,19 +108,6 @@ local function setLocked(model, locked)
     end
 end
 
-function Transmog:UnlockCosmeticTile(frame, button)
-    local model = frame.tileModel
-    setLocked(model, false)
-    if model.cameraKey and loaded(model) then
-        model:SetLight(unpack(LIGHT))
-    end
-    frame.tileIcon:SetDesaturated(false)
-    frame.tileIcon:SetVertexColor(1, 1, 1)
-    if FashionTooltip:IsShown() and FashionTooltip:IsOwned(button) then
-        frame.showCosmeticTooltip(button)
-    end
-end
-
 -- Shows a creature ({ creature = entry }) or a model file ({ file = path }) in a model frame.
 -- cameraKey picks the framing (nil: leave the frame's own). onReady runs after the model is framed.
 function Transmog:ShowPreview(model, want, cameraKey, locked, onFail, onReady)

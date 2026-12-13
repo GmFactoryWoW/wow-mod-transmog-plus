@@ -92,7 +92,8 @@ enum TransmogString : uint32
     LANG_TRANSMOG_FORM_LOOK_UNLOCKED,
     LANG_TRANSMOG_OPEN_ANYWHERE_HINT,
     LANG_TRANSMOG_FIRST_BACKPACK_NAME = 29,
-    LANG_TRANSMOG_LAST_BACKPACK_NAME = 36
+    LANG_TRANSMOG_LAST_BACKPACK_NAME = 36,
+    LANG_TRANSMOG_SUMMONS_UNLOCKED = 37
 };
 
 inline std::string const& Tstr(WorldSession* session, uint32 id)
@@ -177,7 +178,10 @@ public:
         uint8 unlockPhase = 0; // individual progression phase that unlocks it; 0 = not by phase
         uint32 unlockItem = 0; // item that unlocks it on use; 0 = none
         std::string model;     // client model path, for the addon's preview
+        uint8 RaceId = RACE_NONE;
+        uint8 GenderId = GENDER_NONE;
 
+        [[nodiscard]] bool MatchesPlayer(Player const* player) const;
         std::string_view GetName(LocaleConstant locale) const;
     };
     // Loaded at startup, read-only afterwards.
@@ -187,10 +191,10 @@ public:
     void LoadBackpacks();
     BackpackEntry const* GetBackpack(uint32 id) const;
     BackpackEntry const* GetBackpackByItem(uint32 itemEntry) const;
-    void LoadPlayerBackpacks(ObjectGuid guid);
+    void LoadPlayerBackpacks(Player const* player);
     void UnloadPlayerBackpacks(ObjectGuid guid);
     bool IsBackpackUnlocked(ObjectGuid guid, uint32 id) const;
-    uint32 GetChosenBackpack(ObjectGuid guid) const;
+    BackpackEntry const* GetChosenBackpack(Player const* player) const;
     // Returns true when the backpack is new to the character.
     bool UnlockBackpack(Player* player, uint32 id, bool announce, CharacterDatabaseTransaction trans = nullptr);
     CosmeticUnlockResult BuyBackpackUnlock(Player* player, uint32 id);
@@ -205,13 +209,13 @@ public:
     void UpdateBackpack(Player* player, uint32 diff);
     void SendBackpackIntroMail(Player* player);
 
-    // Druid form looks, shaman totem looks and warlock demon looks (TransmogForms.cpp): one choice
-    // per form, totem element or demon, unlocked by individual progression phase, and some also by
-    // knowing a spell (mod_transmog_plus_form_spells: a mount that brings its form look along).
-    // A totem element or demon is a form kind. The catalog is stored in mod_transmog_plus_forms.
+    // Class looks (TransmogForms.cpp): one choice per form, totem element or summon kind.
+    // Catalog and optional spell requirements are stored in the forms world tables.
     bool FormsEnable;
     bool TotemsEnable;
     bool DemonsEnable;
+    bool MageElementalsEnable;
+    bool DeathKnightSummonsEnable;
     // A druid with the same look picked for Travel and Aquatic Form changes between the two for
     // free on entering and leaving water (Transmog.Forms.WaterSwap).
     bool FormsWaterSwap;
@@ -225,6 +229,8 @@ public:
         FORM_KIND_DEMON_IMP, FORM_KIND_DEMON_VOIDWALKER, FORM_KIND_DEMON_SUCCUBUS,
         FORM_KIND_DEMON_FELHUNTER, FORM_KIND_DEMON_FELGUARD, FORM_KIND_DEMON_INFERNAL,
         FORM_KIND_DEMON_DOOMGUARD,
+        FORM_KIND_WATER_ELEMENTAL,
+        FORM_KIND_GHOUL, FORM_KIND_ARMY_GHOUL, FORM_KIND_GARGOYLE, FORM_KIND_BLOODWORM,
         FORM_KIND_COUNT, FORM_KIND_NONE = FORM_KIND_COUNT
     };
     struct FormEntry
@@ -245,11 +251,7 @@ public:
     static FormKind FormKindByName(std::string const& name);
     static FormKind FormKindOf(ShapeshiftForm form);
     static FormKind FormKindOfTotemSlot(uint32 slot);
-    // By the demon's creature entry.
-    static FormKind FormKindOfDemon(uint32 entry);
-    // The class that owns a kind: druids the forms, shamans the totems, warlocks the demons.
     static uint8 FormKindClass(FormKind kind);
-    // The class's looks are switched on (Transmog.Forms/Totems/Demons.Enable).
     bool FormClassEnabled(uint8 playerClass) const;
     void LoadForms();
     // A look can be in more than one form's list (an otter for Travel and Aquatic Form).
@@ -265,8 +267,8 @@ public:
     void ApplyFormLook(Player* player, uint32 displayId);
     void SwapTravelAquatic(Player* player, MovementInfo const& movementInfo);
     void ApplyTotemLook(Unit* totem, uint32 displayId);
-    void ApplyDemonLook(Creature* demon);
-    void ApplyDemonLooks(Player* player);
+    void ApplySummonLook(Player* owner, Creature* summon);
+    void ApplySummonLooks(Player* player);
     void AnnounceFormUnlocks(Player* player, uint8 phase);
     void AnnounceSpellFormUnlocks(Player* player, uint32 spellId);
 

@@ -8,6 +8,7 @@ local L = Transmog.L
 -- (3.3.5 model frames can't show a display id); locked looks show dimmed, with a padlock.
 -- Shamans get the same tab as Totems: one look per totem element in place of the forms.
 -- Warlocks get it as Demons: one look per demon.
+-- Mages and death knights use the same picker for their summons.
 
 local DRUID_FORMS = {
     { key = "bear",    name = GetSpellInfo(5487) or L["Bear Form"],
@@ -46,13 +47,39 @@ local WARLOCK_DEMONS = {
     { key = "doomguard",  name = L["Doomguard"],  icon = "Interface\\Icons\\Spell_Shadow_AntiMagicShell" },
 }
 
+local function summonInfo(key, name, spell)
+    return {
+        key = key, name = L[name],
+        icon = select(3, GetSpellInfo(spell)) or "Interface\\Icons\\INV_Misc_QuestionMark",
+    }
+end
+
+local MAGE_ELEMENTALS = {
+    summonInfo("waterelemental", "Water Elemental", 31687),
+}
+
+local DEATH_KNIGHT_SUMMONS = {
+    summonInfo("ghoul", "Ghoul", 46584),
+    summonInfo("armyghoul", "Army of the Dead", 42650),
+    summonInfo("gargoyle", "Gargoyle", 49206),
+    summonInfo("bloodworm", "Bloodworm", 50452),
+}
+
 local _, playerClass = UnitClass("player")
 local TOTEMS = playerClass == "SHAMAN"
 local DEMONS = playerClass == "WARLOCK"
-local FORMS = TOTEMS and SHAMAN_TOTEMS or DEMONS and WARLOCK_DEMONS or DRUID_FORMS
-local TAB_NAME = TOTEMS and L["Totems"] or DEMONS and L["Demons"] or L["Forms"]
+local ELEMENTALS = playerClass == "MAGE"
+local SUMMONS = playerClass == "DEATHKNIGHT"
+local FORMS = TOTEMS and SHAMAN_TOTEMS or DEMONS and WARLOCK_DEMONS
+    or ELEMENTALS and MAGE_ELEMENTALS or SUMMONS and DEATH_KNIGHT_SUMMONS or DRUID_FORMS
+local TAB_NAME = TOTEMS and L["Totems"] or DEMONS and L["Demons"]
+    or ELEMENTALS and L["Elementals"] or SUMMONS and L["Summons"] or L["Forms"]
 
 Transmog.formKey = FORMS[1].key
+
+function Transmog:RequestFormLooks()
+    self:aSend((ELEMENTALS or SUMMONS) and "GetForms:summons" or "GetForms")
+end
 
 local function formInfo(key)
     for _, f in ipairs(FORMS) do
@@ -74,23 +101,31 @@ function Transmog:FormUnlockHint(entry)
     return L["Not unlockable yet."]
 end
 
+function Transmog:RestoreFormPreviewModel()
+    local model = TransmogFramePlayerModel
+    local scale = model.formPreviewScale
+    if not scale then return end
+
+    self:ForgetPreview(model)
+    model.formPreviewScale = nil
+    model:SetUnit("player")
+    model:SetModelScale(scale)
+    self:RefreshPreviewModel()
+end
+
 -- The big character model shows the selected look or the hovered tile.
 function Transmog:PreviewFormLook(preview)
-    local model = TransmogFramePlayerModel
-    self.formPreviewing = true
     if not preview or preview == 0 then
-        if model.wantKey then
-            self:ForgetPreview(model)
-            model:SetUnit("player")
-            self:RefreshPreviewModel()
-        end
+        self:RestoreFormPreviewModel()
         return
     end
+
+    local model = TransmogFramePlayerModel
+    -- Creature cameras can be tilted. Zoom the model without translating it along a world axis.
+    model.formPreviewScale = model.formPreviewScale or model:GetModelScale()
     -- If the look never loads, show the character again rather than an empty frame.
     self:ShowPreview(model, { creature = preview }, nil, false, function()
-        self:ForgetPreview(model)
-        model:SetUnit("player")
-        self:RefreshPreviewModel()
+        self:RestoreFormPreviewModel()
     end)
 end
 
@@ -204,14 +239,7 @@ function Transmog:LeaveFormsView()
         self:calculateCost()
     end
     self:SetFormsTabActive(false)
-    if self.formPreviewing then
-        self.formPreviewing = false
-        if TransmogFramePlayerModel.wantKey then
-            self:ForgetPreview(TransmogFramePlayerModel)
-            TransmogFramePlayerModel:SetUnit("player")
-            self:RefreshPreviewModel()
-        end
-    end
+    self:RestoreFormPreviewModel()
     if self.formPicker then
         self.formPicker:Hide()
     end
@@ -281,24 +309,25 @@ end
 
 local function unlockFormLooks(self, purchasedId, unlockedByForm)
     local changed = {}
+    local currentChanged = false
     for _, entry in ipairs(self.formList) do
         local unlocked = unlockedByForm and unlockedByForm[entry.form]
         if not entry.unlocked and (entry.id == purchasedId or (unlocked and unlocked[entry.id])) then
             entry.unlocked = true
             changed[entry] = true
+            currentChanged = currentChanged or entry.form == self.formKey
         end
     end
     if not next(changed) or self.tab ~= 'forms' or not TransmogFrame:IsVisible() then return end
 
-    updateFormCount(self)
-    for i, frame in ipairs(self.ItemButtons) do
-        if frame:IsShown() and changed[frame.cosmeticEntry] then
-            self:UnlockCosmeticTile(frame, getglobal('TransmogLook' .. i .. 'Button'))
-        end
-    end
     if self.lockedFormPreview and changed[findFormLook(self.formList, self.formKey, self.lockedFormPreview)] then
         stageFormLook(self, self.lockedFormPreview)
         self:calculateCost()
+    end
+    if currentChanged then
+        self:RenderForms()
+    else
+        updateFormCount(self)
     end
 end
 
@@ -326,7 +355,7 @@ end
 
 function Transmog:OnFormsUnlocked(phase, sentDelta)
     self.formPhase = tonumber(phase) or self.formPhase
-    if not sentDelta then self:aSend("GetForms") end
+    if not sentDelta then self:RequestFormLooks() end
 end
 
 function Transmog:OnFormUnlockDelta(appearances)
@@ -369,7 +398,7 @@ function Transmog:TryForm(id)
     self:calculateCost()
 end
 
--- "Default look", then every look for the picked form; locked ones dimmed.
+-- Show the selected collection filter for the picked form.
 function Transmog:RenderForms()
     self:hideItems(true)
     self:hideItemBorders()
@@ -377,6 +406,7 @@ function Transmog:RenderForms()
     TransmogFrameSplash:Hide()
     TransmogFrameInstructions:Hide()
     TransmogFrameNoTransmogs:Hide()
+    self:ShowAppearanceFilters()
 
     local key = self.formKey
     local picker = self:FormPicker()
@@ -392,12 +422,13 @@ function Transmog:RenderForms()
     updateFormCount(self)
 
     local info = formInfo(key)
+    local includeMissing = self.cosmeticMissing.forms
     local entries = { {
         id = 0, name = L["Default %s"]:format(info.name), unlocked = true,
         icon = info.icon, preview = self.formDefaultPreviews[key],
     } }
     for _, entry in ipairs(self.formList) do
-        if entry.form == key then
+        if entry.form == key and (entry.unlocked or includeMissing) then
             table.insert(entries, entry)
         end
     end
@@ -421,7 +452,6 @@ function Transmog:RenderForms()
             frame:SetPoint("TOPLEFT", TransmogFrame, "TOPLEFT", 263 + col * 90, -105 - 120 * row)
             frame.name = entry.name
             frame.id = entry.id
-            frame.cosmeticEntry = entry
 
             local button = getglobal('TransmogLook' .. itemIndex .. 'Button')
             button:SetID(entry.id)
@@ -429,7 +459,7 @@ function Transmog:RenderForms()
             getglobal('TransmogLook' .. itemIndex .. 'ButtonCheck'):Hide()
             Transmog:SetTileLook(button, entry.id == selected)
 
-            frame.showCosmeticTooltip = AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, function()
+            AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, function()
                 if entry.id == 0 then
                     local defaultHint = TOTEMS and L["Your race's %s."]
                         or DEMONS and L["The %s's own look."] or L["Your usual %s."]
@@ -508,7 +538,7 @@ function Transmog:ShowFormsView()
     self.currentPage = 1
     local previousKey = self.formKey
     -- Open on the form the druid is in, if it's one with looks.
-    local form = not TOTEMS and not DEMONS and GetShapeshiftForm and GetShapeshiftForm() or 0
+    local form = playerClass == "DRUID" and GetShapeshiftForm and GetShapeshiftForm() or 0
     if form > 0 then
         local _, name = GetShapeshiftFormInfo(form)
         for _, f in ipairs(FORMS) do

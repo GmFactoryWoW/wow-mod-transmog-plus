@@ -47,6 +47,15 @@ std::string_view Transmog::BackpackEntry::GetName(LocaleConstant locale) const
     if (locale == DEFAULT_LOCALE)
         return name;
 
+    // Extended catalog labels use a module-string ID derived from the permanent backpack ID.
+    constexpr uint32 RetailBackpackNameBase = 10000;
+    if (ModuleString const* label = sObjectMgr->GetModuleString("mod-transmog-plus", RetailBackpackNameBase + id))
+    {
+        std::string_view const localized = ObjectMgr::GetLocaleString(label->Content, locale);
+        if (!localized.empty())
+            return localized;
+    }
+
     for (uint32 id = LANG_TRANSMOG_FIRST_BACKPACK_NAME; id <= LANG_TRANSMOG_LAST_BACKPACK_NAME; ++id)
     {
         ModuleString const* label = sObjectMgr->GetModuleString("mod-transmog-plus", id);
@@ -60,6 +69,12 @@ std::string_view Transmog::BackpackEntry::GetName(LocaleConstant locale) const
     return name;
 }
 
+bool Transmog::BackpackEntry::MatchesPlayer(Player const* player) const
+{
+    return (RaceId == RACE_NONE || RaceId == player->getRace(true))
+        && (GenderId == GENDER_NONE || GenderId == player->getGender());
+}
+
 void Transmog::LoadBackpacks()
 {
     backpacks.clear();
@@ -67,7 +82,10 @@ void Transmog::LoadBackpacks()
     if (!BackpacksEnable)
         return;
 
-    QueryResult result = WorldDatabase.Query("SELECT Id, Name, SpellId, UnlockPhase, UnlockItem, Model FROM mod_transmog_plus_backpacks ORDER BY SortOrder, Id");
+    QueryResult result = WorldDatabase.Query(
+        "SELECT b.Id, b.Name, b.SpellId, b.UnlockPhase, b.UnlockItem, b.Model, f.RaceId, f.GenderId "
+        "FROM mod_transmog_plus_backpacks b LEFT JOIN mod_transmog_plus_backpack_requirements f ON f.BackpackId = b.Id "
+        "ORDER BY b.SortOrder, b.Id");
     if (!result)
         return;
 
@@ -81,6 +99,11 @@ void Transmog::LoadBackpacks()
         entry.unlockPhase = fields[3].Get<uint8>();
         entry.unlockItem = fields[4].Get<uint32>();
         entry.model = fields[5].Get<std::string>();
+        if (!fields[6].IsNull())
+        {
+            entry.RaceId = fields[6].Get<uint8>();
+            entry.GenderId = fields[7].Get<uint8>();
+        }
 
         if (!entry.id || !sSpellMgr->GetSpellInfo(entry.spellId))
         {
@@ -110,8 +133,9 @@ Transmog::BackpackEntry const* Transmog::GetBackpackByItem(uint32 itemEntry) con
     return nullptr;
 }
 
-void Transmog::LoadPlayerBackpacks(ObjectGuid guid)
+void Transmog::LoadPlayerBackpacks(Player const* player)
 {
+    ObjectGuid guid = player->GetGUID();
     auto state = std::make_unique<BackpackPlayerState>();
     if (QueryResult result = CharacterDatabase.Query("SELECT BackpackId FROM mod_transmog_plus_backpack_unlocks WHERE Owner = {}", guid.GetCounter()))
     {
@@ -122,8 +146,8 @@ void Transmog::LoadPlayerBackpacks(ObjectGuid guid)
     if (QueryResult result = CharacterDatabase.Query("SELECT BackpackId FROM mod_transmog_plus_backpack_choice WHERE Owner = {}", guid.GetCounter()))
         state->chosen = result->Fetch()[0].Get<uint32>();
 
-    // A removed backpack, or one that is no longer unlocked, isn't shown.
-    if (state->chosen && (!GetBackpack(state->chosen) || !state->unlocked.contains(state->chosen)))
+    BackpackEntry const* chosen = GetBackpack(state->chosen);
+    if (!chosen || !chosen->MatchesPlayer(player) || !state->unlocked.contains(state->chosen))
         state->chosen = 0;
 
     std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
@@ -143,17 +167,21 @@ bool Transmog::IsBackpackUnlocked(ObjectGuid guid, uint32 id) const
     return it != playerStates.end() && it->second->unlocked.contains(id);
 }
 
-uint32 Transmog::GetChosenBackpack(ObjectGuid guid) const
+Transmog::BackpackEntry const* Transmog::GetChosenBackpack(Player const* player) const
 {
     std::shared_lock<std::shared_mutex> lock(playerStatesMutex);
-    auto it = playerStates.find(guid);
-    return it == playerStates.end() ? 0 : it->second->chosen;
+    auto it = playerStates.find(player->GetGUID());
+    if (it == playerStates.end() || !it->second->chosen)
+        return nullptr;
+
+    BackpackEntry const* chosen = GetBackpack(it->second->chosen);
+    return chosen && chosen->MatchesPlayer(player) ? chosen : nullptr;
 }
 
 bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce, CharacterDatabaseTransaction trans)
 {
     BackpackEntry const* entry = GetBackpack(id);
-    if (!entry)
+    if (!entry || !entry->MatchesPlayer(player))
         return false;
 
     ObjectGuid guid = player->GetGUID();
@@ -183,7 +211,8 @@ bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce, Characte
 
 CosmeticUnlockResult Transmog::BuyBackpackUnlock(Player* player, uint32 id)
 {
-    if (!BackpacksEnable || !CosmeticUnlockItem || !GetBackpack(id))
+    BackpackEntry const* entry = GetBackpack(id);
+    if (!BackpacksEnable || !CosmeticUnlockItem || !entry || !entry->MatchesPlayer(player))
         return CosmeticUnlockResult::Unavailable;
 
     if (IsBackpackUnlocked(player->GetGUID(), id))
@@ -225,7 +254,8 @@ void Transmog::SyncPhaseUnlocks(Player* player, bool announce)
 TransmogApplyResult Transmog::ApplyBackpack(Player* player, uint32 id, bool charge)
 {
     ObjectGuid guid = player->GetGUID();
-    if (id && (!GetBackpack(id) || !IsBackpackUnlocked(guid, id)))
+    BackpackEntry const* entry = GetBackpack(id);
+    if (id && (!entry || !entry->MatchesPlayer(player) || !IsBackpackUnlocked(guid, id)))
         return TransmogApplyResult::InvalidAppearance;
 
     uint32 const cost = charge ? GetCosmeticCost(id) : 0;
@@ -280,7 +310,7 @@ void Transmog::ShowBackpack(Player* player)
 {
     uint32 wanted = 0;
     if (BackpacksEnable && CanShowBackpack(player))
-        if (BackpackEntry const* entry = GetBackpack(GetChosenBackpack(player->GetGUID())))
+        if (BackpackEntry const* entry = GetChosenBackpack(player))
             wanted = entry->spellId;
 
     bool changed = false;
@@ -315,7 +345,7 @@ bool Transmog::IsBackpackShown(Player const* player) const
     if (!BackpacksEnable || backpackSpells.empty())
         return false;
 
-    BackpackEntry const* entry = GetBackpack(GetChosenBackpack(player->GetGUID()));
+    BackpackEntry const* entry = GetChosenBackpack(player);
     return entry && player->HasAura(entry->spellId);
 }
 
@@ -406,7 +436,7 @@ public:
         if (!Tracked(player))
             return;
 
-        sTransmog->LoadPlayerBackpacks(player->GetGUID());
+        sTransmog->LoadPlayerBackpacks(player);
         sTransmog->SyncPhaseUnlocks(player, false);
         sTransmog->SendBackpackIntroMail(player);
         sTransmog->ShowBackpack(player);

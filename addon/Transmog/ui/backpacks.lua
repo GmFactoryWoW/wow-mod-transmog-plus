@@ -229,17 +229,11 @@ function Transmog:OnBackpackUnlocked(id)
     entry.unlocked = true
     if self.tab ~= 'backpacks' or not TransmogFrame:IsVisible() then return end
 
-    updateBackpackCount(self)
-    for i, frame in ipairs(self.ItemButtons) do
-        if frame:IsShown() and frame.cosmeticEntry == entry then
-            self:UnlockCosmeticTile(frame, getglobal('TransmogLook' .. i .. 'Button'))
-            break
-        end
-    end
     if self.lockedBackpackPreview == id then
         stageBackpack(self, id)
         self:calculateCost()
     end
+    self:RenderBackpacks()
 end
 
 function Transmog:ApplyBackpackResult(success, id)
@@ -271,7 +265,7 @@ function Transmog:TryBackpack(id)
     self:calculateCost()
 end
 
--- "No backpack", then every backpack in the server's order; locked ones greyed out.
+-- Show the selected collection filter in the server's order.
 function Transmog:RenderBackpacks()
     self:hideItems(true)
     self:hideItemBorders()
@@ -279,6 +273,7 @@ function Transmog:RenderBackpacks()
     TransmogFrameSplash:Hide()
     TransmogFrameInstructions:Hide()
     TransmogFrameNoTransmogs:Hide()
+    self:ShowAppearanceFilters()
 
     updateBackpackCount(self)
     if self.backpackHidesCloak then
@@ -288,9 +283,12 @@ function Transmog:RenderBackpacks()
         TransmogFrameCollectedBackpackCloakNote:Hide()
     end
 
+    local includeMissing = self.cosmeticMissing.backpacks
     local entries = { { id = 0, name = L["No backpack"], unlocked = true, icon = NONE_ICON } }
     for _, entry in ipairs(self.backpackList) do
-        table.insert(entries, entry)
+        if entry.unlocked or includeMissing then
+            table.insert(entries, entry)
+        end
     end
 
     local total = table.getn(entries)
@@ -311,13 +309,12 @@ function Transmog:RenderBackpacks()
             frame:SetPoint("TOPLEFT", TransmogFrame, "TOPLEFT", 263 + col * 90, -105 - 120 * row)
             frame.name = entry.name
             frame.id = entry.id
-            frame.cosmeticEntry = entry
 
             local button = getglobal('TransmogLook' .. itemIndex .. 'Button')
             button:SetID(entry.id)
             getglobal('TransmogLook' .. itemIndex .. 'ButtonRevert'):Hide()
             getglobal('TransmogLook' .. itemIndex .. 'ButtonCheck'):Hide()
-            frame.showCosmeticTooltip = AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, function()
+            AddButtonOnEnterTextTooltip(button, "|cffff80ff" .. entry.name, function()
                 if entry.id == 0 then return L["Wear no backpack."] end
                 if entry.unlocked then
                     return entry.id == self.backpackChosen and L["You're wearing this backpack."]
@@ -344,6 +341,7 @@ function Transmog:RenderBackpacks()
             else
                 icon:Hide()
                 model:Show()
+                model.facing = BACKPACK_PREVIEW_FACING
                 self:ShowPreview(model, { file = entry.model }, 'backpacks', not entry.unlocked, function()
                     model:Hide()
                     showIcon()

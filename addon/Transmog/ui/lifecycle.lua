@@ -67,7 +67,7 @@ function Transmog:LoadOnce()
 	self:aSend("GetOutfits")
 	self:aSend("GetIllusions")
 	self:aSend("GetBackpacks")
-	self:aSend("GetForms")
+    self:RequestFormLooks()
 end
 
 function Transmog:BindPreviewModelControls(model, baseScale)
@@ -79,9 +79,10 @@ function Transmog:BindPreviewModelControls(model, baseScale)
 
     model:SetScript("OnMouseWheel", function(frame, delta)
         delta = delta or arg1
-        if baseScale then
+        local zoomBase = baseScale or frame.formPreviewScale
+        if zoomBase then
             local scale = frame:GetModelScale() * 1.12 ^ delta
-            frame:SetModelScale(math.max(baseScale * 0.35, math.min(baseScale * 2, scale)))
+            frame:SetModelScale(math.max(zoomBase * 0.35, math.min(zoomBase * 2, scale)))
             return
         end
 
@@ -165,7 +166,7 @@ function Transmog:Reset(once)
         self:aSend("GetAvailableTransmogs:grouped")
         self:aSend("GetIllusions")
         self:aSend("GetBackpacks")
-        self:aSend("GetForms")
+        self:RequestFormLooks()
     end
 
     local race = self.race or "human"
@@ -185,6 +186,8 @@ function Transmog:Reset(once)
 
     if self.tab == 'backpacks' then
         self:RefreshPreviewModel()
+    elseif self.tab == 'forms' and TransmogFramePlayerModel.formPreviewScale then
+        self:RestoreFormPreviewModel()
     else
         TransmogFramePlayerModel:SetUnit("player")
     end

@@ -385,8 +385,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
 
     self:hideItems(true)
     self:hideItemBorders()
-    TransmogFrameFilters:Show()
-    self:UpdateFilterButtons()
+    self:ShowAppearanceFilters()
     TransmogFrameNoTransmogs:Hide()
 
 	local looks = self.appearanceGroups[slot] and self.appearanceGroups[slot][itemClass]
