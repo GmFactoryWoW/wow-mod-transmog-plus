@@ -1,16 +1,14 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
 
--- Initializes the transmog addon on load: sets up UI, hooks, and pre-caches items.
-function Transmog_OnLoad()
-
-	twfdebug("Transmog_OnLoad start")
-
-    local bmLoaded, bmReason = LoadAddOn("Blizzard_BattlefieldMinimap")
-
-    if not BattlefieldMinimapOptions.transmog then
-        BattlefieldMinimapOptions.transmog = {}
-    end
+-- FrameXML runs before optional addons and character data are ready.
+function Transmog:InitializePlayer()
+    local _, race = UnitRace("player")
+    local _, class = UnitClass("player")
+    self.race = string.lower(race)
+    self.class = string.lower(class)
+    self.faction = UnitFactionGroup("player") == "Alliance" and "A" or "H"
+    self:InitializeFormClass(class)
 
     Transmog:cacheItem(51217)
 
@@ -55,7 +53,7 @@ function Transmog_OnLoad()
         return TWFHookSetBagItem(self, container, slot)
     end
 
-	twfdebug("Transmog_OnLoad end")
+    self:RegisterJournalTab()
 end
 
 -- Sends initial data requests to the server after the delayed load timer fires.

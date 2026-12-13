@@ -7,8 +7,6 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
 
-if not (Journal and Journal.RegisterTab and (Journal.API or 0) >= 1 and TransmogFrame) then return end
-
 -- Keep the complete appearance window inside the Journal panel.
 local FRAME_W, FRAME_H = 750, 506
 -- Room left between the content and the Journal's edges, in the Journal's units.
@@ -74,7 +72,7 @@ local function undock()
     TransmogFrame:RegisterForDrag("LeftButton")
 end
 
-Journal.RegisterTab({
+local tab = {
     key = "appearances",
     name = L["Appearances"],
     order = 70,
@@ -102,7 +100,17 @@ Journal.RegisterTab({
         if docked and TransmogFrame:IsShown() then TransmogFrame:Hide() end
         undock()
     end,
-})
+}
+
+function Transmog:RegisterJournalTab()
+    if tab and Journal and Journal.RegisterTab and (Journal.API or 0) >= 1 then
+        Journal.RegisterTab(tab)
+        tab = nil
+    end
+end
+
+-- OptionalDeps loads Journal first in standalone mode. FrameXML retries at login.
+Transmog:RegisterJournalTab()
 
 -- Without its own frame the window no longer covers the panel, so the waiting text goes once it opens.
 TransmogFrame:HookScript("OnShow", function ()

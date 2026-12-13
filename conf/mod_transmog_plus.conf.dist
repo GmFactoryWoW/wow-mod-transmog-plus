@@ -297,13 +297,19 @@ Transmog.Backpacks.Mail.Sender = 9500000
 
 #
 #    Transmog.Backpacks.Mail.Subject
-#    Transmog.Backpacks.Mail.Body
-#        Description: The letter's text. In the body, \n starts a new line. Leave Body unset for
-#                     the built-in text.
+#        Description: Subject of the backpack letter.
 #        Default:     "Something for your back"
 #
 
 Transmog.Backpacks.Mail.Subject = "Something for your back"
+
+#
+#    Transmog.Backpacks.Mail.Body
+#        Description: Use \n for a line break. A custom body applies to all languages.
+#        Default:     The text below enables the built-in French translation for frFR clients.
+#
+
+Transmog.Backpacks.Mail.Body = "Adventurers have started carrying their gear on their backs!\n\nUse the enclosed Halfhill Farmer's Backpack to add it to your collection. It goes on right away.\n\nEvery raid tier you clear unlocks another backpack. Pick between them, or take yours off, in the Backpacks tab of the Transmogrify window (/transmog). A backpack hides your cloak while you wear it."
 
 ###################################################################################################
 

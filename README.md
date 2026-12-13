@@ -148,6 +148,19 @@ The screenshot shows the original artwork. The current version adds tabs and fil
 Addon installation (optional): copy the `addon/Transmog/` folder to your client's
 `Interface/AddOns/` directory.
 
+### Chargement depuis FrameXML dans un MPQ (3.3.5a)
+
+1. Depuis le dossier du module, lancez `python addon/package_framexml.py` avec Python 3.9 ou supérieur.
+2. Décompressez `addon/Transmog-FrameXML.zip` et importez son dossier `Interface` à la racine du MPQ.
+3. Dans votre version de `Interface\FrameXML\FrameXML.toc`, ajoutez en dernière ligne
+   `Transmog\Loader.xml`. Conservez les entrées existantes.
+4. Désactivez la copie classique de Transmog pour éviter un double chargement, puis relancez le client.
+
+Le chargeur reprend l’ordre du TOC de l’addon. Régénérez le paquet après chaque modification.
+Les tenues sont synchronisées avec le serveur. Les variables locales du TOC classique ne sont pas
+enregistrées par ce chargeur. Pour le raccourci clavier, copiez le bloc `<Binding>` de
+[`Bindings.xml`](addon/Transmog/Bindings.xml) dans le bloc `<Bindings>` de `Interface\FrameXML\Bindings.xml`.
+
 ### Installation en français
 
 1. Installez le module et laissez AzerothCore importer les mises à jour SQL au démarrage.

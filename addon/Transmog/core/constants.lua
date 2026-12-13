@@ -1,14 +1,5 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
-local _, race = UnitRace('player')
-local _, class = UnitClass('player')
-
-Transmog.race = string.lower(race)
-Transmog.class = string.lower(class)
-Transmog.faction = 'A'
-if Transmog.race ~= 'human' and Transmog.race ~= 'gnome' and Transmog.race ~= 'dwarf' and Transmog.race ~= 'nightelf' and Transmog.race ~= 'bloodelf' then
-    Transmog.faction = 'H'
-end
 
 Transmog.prefix = "transmog"
 

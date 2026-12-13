@@ -65,17 +65,20 @@ local DEATH_KNIGHT_SUMMONS = {
     summonInfo("bloodworm", "Bloodworm", 50452),
 }
 
-local _, playerClass = UnitClass("player")
-local TOTEMS = playerClass == "SHAMAN"
-local DEMONS = playerClass == "WARLOCK"
-local ELEMENTALS = playerClass == "MAGE"
-local SUMMONS = playerClass == "DEATHKNIGHT"
-local FORMS = TOTEMS and SHAMAN_TOTEMS or DEMONS and WARLOCK_DEMONS
-    or ELEMENTALS and MAGE_ELEMENTALS or SUMMONS and DEATH_KNIGHT_SUMMONS or DRUID_FORMS
-local TAB_NAME = TOTEMS and L["Totems"] or DEMONS and L["Demons"]
-    or ELEMENTALS and L["Elementals"] or SUMMONS and L["Summons"] or L["Forms"]
+local playerClass, TOTEMS, DEMONS, ELEMENTALS, SUMMONS, FORMS, TAB_NAME
 
-Transmog.formKey = FORMS[1].key
+function Transmog:InitializeFormClass(class)
+    playerClass = class
+    TOTEMS = class == "SHAMAN"
+    DEMONS = class == "WARLOCK"
+    ELEMENTALS = class == "MAGE"
+    SUMMONS = class == "DEATHKNIGHT"
+    FORMS = TOTEMS and SHAMAN_TOTEMS or DEMONS and WARLOCK_DEMONS
+        or ELEMENTALS and MAGE_ELEMENTALS or SUMMONS and DEATH_KNIGHT_SUMMONS or DRUID_FORMS
+    TAB_NAME = TOTEMS and L["Totems"] or DEMONS and L["Demons"]
+        or ELEMENTALS and L["Elementals"] or SUMMONS and L["Summons"] or L["Forms"]
+    self.formKey = FORMS[1].key
+end
 
 function Transmog:RequestFormLooks()
     self:aSend((ELEMENTALS or SUMMONS) and "GetForms:summons" or "GetForms")

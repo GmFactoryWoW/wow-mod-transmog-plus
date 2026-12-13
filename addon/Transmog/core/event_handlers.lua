@@ -3,13 +3,19 @@ local L = Transmog.L
 local TransmogFrame_Find = string.find
 local TransmogFrame_ToNumber = tonumber
 
-Transmog:RegisterEvent("GOSSIP_SHOW")
-Transmog:RegisterEvent("GOSSIP_CLOSED")
-Transmog:RegisterEvent("UNIT_INVENTORY_CHANGED")
-Transmog:RegisterEvent("BAG_UPDATE")
-Transmog:RegisterEvent("CHAT_MSG_ADDON")
+Transmog:RegisterEvent("PLAYER_LOGIN")
 
-Transmog:SetScript("OnEvent", function()
+Transmog:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
+    if event == "PLAYER_LOGIN" then
+        self:UnregisterEvent("PLAYER_LOGIN")
+        self:InitializePlayer()
+        self:RegisterEvent("GOSSIP_SHOW")
+        self:RegisterEvent("GOSSIP_CLOSED")
+        self:RegisterEvent("UNIT_INVENTORY_CHANGED")
+        self:RegisterEvent("BAG_UPDATE")
+        self:RegisterEvent("CHAT_MSG_ADDON")
+        return
+    end
 
     if event then
         if event == "GOSSIP_SHOW" then
