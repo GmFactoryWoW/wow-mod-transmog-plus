@@ -40,19 +40,6 @@ function Transmog:InitializePlayer()
         RangedSlot:Hide()
     end
 
-    local TWFHookSetInventoryItem = GameTooltip.SetInventoryItem
-    function GameTooltip.SetInventoryItem(self, unit, slot)
-        GameTooltip.itemLink = GetInventoryItemLink(unit, slot)
-        return TWFHookSetInventoryItem(self, unit, slot)
-    end
-
-    local TWFHookSetBagItem = GameTooltip.SetBagItem
-    function GameTooltip.SetBagItem(self, container, slot)
-        GameTooltip.itemLink = GetContainerItemLink(container, slot)
-        _, GameTooltip.itemCount = GetContainerItemInfo(container, slot)
-        return TWFHookSetBagItem(self, container, slot)
-    end
-
     self:RegisterJournalTab()
 end
 

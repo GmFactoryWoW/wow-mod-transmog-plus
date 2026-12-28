@@ -195,7 +195,7 @@ public:
     void UnloadPlayerBackpacks(ObjectGuid guid);
     bool IsBackpackUnlocked(ObjectGuid guid, uint32 id) const;
     BackpackEntry const* GetChosenBackpack(Player const* player) const;
-    // Returns true when the backpack is new to the character.
+    // Returns true when the backpack is new to the account.
     bool UnlockBackpack(Player* player, uint32 id, bool announce, CharacterDatabaseTransaction trans = nullptr);
     CosmeticUnlockResult BuyBackpackUnlock(Player* player, uint32 id);
     uint8 GetProgressionPhase(Player const* player) const;

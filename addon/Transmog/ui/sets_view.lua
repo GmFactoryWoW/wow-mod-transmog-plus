@@ -10,6 +10,11 @@ local setNames = Transmog.SetNames or {}
 local locale = GetLocale()
 local useEnglishItemNames = locale == "enUS" or locale == "enGB"
 
+local function tryOnSetItem(slot, itemID)
+    if slot == 15 and Transmog.previewHidesCloak then return end
+    TransmogFramePlayerModel:TryOn(itemID)
+end
+
 local function refreshPieceAppearance(button)
     local piece = button.piece
     local name, _, quality, _, _, _, _, _, _, icon = GetItemInfo(piece.id)
@@ -21,7 +26,7 @@ local function refreshPieceAppearance(button)
 
     if name and button.previewPending then
         button.previewPending = nil
-        TransmogFramePlayerModel:TryOn(piece.id)
+        tryOnSetItem(piece.slot, piece.id)
     end
     return button.needsItemInfo
 end
@@ -248,7 +253,7 @@ function Transmog:PreviewSetOnModel(set)
                 end
             end
             if eff then
-                TransmogFramePlayerModel:TryOn(eff)
+                tryOnSetItem(slot, eff)
             end
         end
     end
@@ -257,7 +262,7 @@ function Transmog:PreviewSetOnModel(set)
     for index, p in ipairs(set.pieces) do
         if previewSetSlots[p.slot] == p.id then
             if GetItemInfo(p.id) then
-                TransmogFramePlayerModel:TryOn(p.id)
+                tryOnSetItem(p.slot, p.id)
             else
                 local row = self.pieceButtons and self.pieceButtons[index]
                 if row and row.piece == p then
@@ -688,7 +693,7 @@ function Transmog:InitSetsView()
                         ChatEdit_InsertLink(itemLink)
                     end
                 else
-                    TransmogFramePlayerModel:TryOn(self.itemID)
+                    tryOnSetItem(self.piece.slot, self.itemID)
                 end
             end
         end)
@@ -961,6 +966,7 @@ function Transmog:ShowSetsView()
             self.listContainer:Show()
         end
         self:UpdateSetList(false)
+        self:SyncEquipmentBackpack()
     end)
     if not ok then
         DEFAULT_CHAT_FRAME:AddMessage(L["|cffff0000[Transmog Sets Error]|r "] .. tostring(err))

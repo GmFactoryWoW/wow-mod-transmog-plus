@@ -22,7 +22,8 @@
 #
 #    Transmog.CosmeticUnlockCurrency.Enable
 #        Description: Allows characters to buy locked backpack, form, totem and demon appearances with an item.
-#                     Each purchase unlocks the appearance for that character. Applying it uses CosmeticPriceCopper.
+#                     Backpack unlocks are account-wide. Other purchases are per character.
+#                     Applying a look uses CosmeticPriceCopper.
 #                     Looks without a progression, spell or item unlock can only be purchased.
 #                     The purchase option is disabled if the item is invalid, the quantity is zero,
 #                     or the forms character SQL has not been imported.
@@ -244,8 +245,9 @@ Transmog.Illusions.Enable = 1
 #    Transmog.Backpacks.Enable
 #        Description: Backpacks worn on the character's back, picked in the window's Backpacks tab.
 #                     Each one is a hidden aura whose model comes from the realm's client patch
-#                     (spells 90170-90178, from buildthehomelab/wow-mod-visible-bags). Unlocks and
-#                     the choice are per character. The list is the world table
+#                     (spells 90170-90178, from buildthehomelab/wow-mod-visible-bags). All unlocks
+#                     are account-wide. Each character chooses its own compatible appearance.
+#                     Import the backpack character SQL before enabling this feature. The list is the world table
 #                     mod_transmog_plus_backpacks.
 #        Default:     1
 #

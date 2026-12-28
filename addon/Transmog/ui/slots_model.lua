@@ -94,6 +94,7 @@ function Transmog:RefreshPreviewModel()
 end
 
 function Transmog:TryOnPreviewSlot(InventorySlotId)
+    if InventorySlotId == 15 and self.previewHidesCloak then return end
     local effective = self.transmogStatusToServer[InventorySlotId]
     if not effective or effective == 0 then
         effective = self.equippedItems[InventorySlotId]
@@ -166,14 +167,7 @@ function Transmog_Try(itemId, slotName, newReset)
 
         getglobal(slotName .. "ItemIcon"):SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
 
-        AddButtonOnEnterTooltipFashion(getglobal(slotName), GetInventoryItemLink('player', InventorySlotId))
-
-        local _, _, eqItemLink = TransmogFrame_Find(GetInventoryItemLink('player', InventorySlotId), "(item:%d+:%d+:%d+:%d+)");
-        local eName = GetItemInfo(eqItemLink)
-
-        if eName then
-            Transmog.equippedTransmogs[eName] = nil
-        end
+        AddButtonOnEnterTooltipFashion(getglobal(slotName), InventorySlotId)
 
         Transmog:calculateCost()
         Transmog:EnableOutfitSaveButton()
@@ -320,6 +314,7 @@ function selectTransmogSlot(InventorySlotId, slotName)
         TransmogFrameCollected:Show()
     end
 
+    Transmog:SyncEquipmentBackpack()
     TransmogFrameNoTransmogs:Hide()
 
     if InventorySlotId == -1 then

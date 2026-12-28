@@ -449,7 +449,12 @@ function Transmog:ShowAppearanceFilters()
     else
         TransmogFrameFiltersSearch:ClearFocus()
         TransmogFrameFiltersSearch:Hide()
-        TransmogFrameFiltersType:Hide()
+        if self.tab == 'backpacks' then
+            TransmogFrameFiltersType:SetText(L[self.backpackType or "All Types"])
+            TransmogFrameFiltersType:Show()
+        else
+            TransmogFrameFiltersType:Hide()
+        end
         TransmogFrameFiltersSort:Hide()
         TransmogFrameFiltersMissing:SetChecked(self.cosmeticMissing[self.tab] or false)
     end
@@ -492,6 +497,7 @@ end
 
 -- Closing the window starts the next visit unfiltered.
 function Transmog:ResetItemFilters()
+    self.backpackType = nil
     self.showMissing = false
     self.cosmeticMissing = {}
     self.missingLooks = nil
@@ -544,7 +550,35 @@ function Transmog:UpdateFilterButtons()
     end
 end
 
+local function backpackTypeOption(key)
+    return {
+        text = L[key or "All Types"],
+        checked = Transmog.backpackType == key,
+        func = function()
+            if Transmog.tab ~= 'backpacks' or Transmog.backpackType == key then return end
+            Transmog.backpackType = key
+            Transmog.currentPage = 1
+            if Transmog.lockedBackpackPreview then
+                Transmog.lockedBackpackPreview = nil
+                Transmog:calculateCost()
+            end
+            Transmog:RenderBackpacks()
+        end,
+    }
+end
+
 function TransmogFilters_OnTypeClick(button)
+    if Transmog.tab == 'backpacks' then
+        toggleFilterMenu(button, {
+            { text = L["Back Appearance Type"], isTitle = true, notCheckable = true },
+            backpackTypeOption(nil),
+            backpackTypeOption("Backpacks"),
+            backpackTypeOption("Quivers"),
+            backpackTypeOption("Cosmetics"),
+            backpackTypeOption("Wings"),
+        })
+        return
+    end
     local slot = Transmog.currentTransmogSlot
     local types = slot and SLOT_TYPES[slot]
     if not types then

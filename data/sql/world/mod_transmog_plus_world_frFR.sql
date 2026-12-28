@@ -112,19 +112,3 @@ INSERT INTO `item_template_locale` (`ID`, `locale`, `Name`, `Description`, `Veri
 SELECT @ItemEntry, 'frFR', 'Sac à dos du fermier de Micolline',
   'Une apparence de sac à dos pour votre collection de transmogrification.', 0
 WHERE @ItemEntry IS NOT NULL;
-
-UPDATE `spell_dbc` SET `Name_Lang_frFR` = CASE `ID`
-  WHEN 90170 THEN 'Sac à dos visible : sac du marchand rohart'
-  WHEN 90171 THEN 'Sac à dos visible : sac à dos rohart'
-  WHEN 90172 THEN 'Sac à dos visible : sac du pêcheur'
-  WHEN 90173 THEN 'Sac à dos visible : sac de l''alpiniste'
-  WHEN 90174 THEN 'Sac à dos visible : sac à dos kaldorei'
-  WHEN 90175 THEN 'Sac à dos visible : sac à dos en écailles de dragon'
-  WHEN 90176 THEN 'Sac à dos visible : sac à dos du voyageur radieux'
-  WHEN 90177 THEN 'Sac à dos visible : sac à dos du fermier de Micolline'
-END
-WHERE `ID` BETWEEN 90170 AND 90177 AND `Name_Lang_enUS` LIKE 'Visible Bag: %';
-
-UPDATE `spell_dbc` SET `Name_Lang_frFR` = 'Apparence de sac à dos',
-  `Description_Lang_frFR` = 'Ajoute le sac à dos du fermier de Micolline à votre collection et l''équipe aussitôt.'
-WHERE `ID` = 90178 AND `Name_Lang_enUS` = 'Backpack Appearance';

@@ -18,7 +18,6 @@ Transmog.costRequest = 0
 Transmog.tab = ''
 Transmog.equippedItems = {}
 Transmog.currentOutfit = nil
-Transmog.equippedTransmogs = {}
 
 Transmog.localCache = {}
 

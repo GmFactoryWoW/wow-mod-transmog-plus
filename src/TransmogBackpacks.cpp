@@ -3,19 +3,20 @@
 #include "DBCStores.h"
 #include "Mail.h"
 #include "ObjectMgr.h"
+#include "Opcodes.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
 #include "StringFormat.h"
 #include "TransmogAddonProtocol.h"
+#include "WorldPacket.h"
 #include <atomic>
+#include <cstring>
 #include <memory>
 #include <utility>
 
 // Backpacks: a model on the character's back, shown through a hidden dummy aura whose spell
 // visual attaches the model (the realm's client patch carries the spells, visuals and models).
-// Each character unlocks backpacks one at a time: most by clearing an individual progression
-// phase, the first one from an item in an introduction letter. The chosen one shows on the
-// back and hides the cloak while it does.
+// Unlocks belong to the account. Each character chooses its own backpack.
 
 namespace
 {
@@ -28,17 +29,24 @@ namespace
     // item is deleted).
     constexpr uint32 MAIL_EXPIRE_DAYS = 5 * 365;
 
-    // unlocked and chosen change under the map's exclusive lock. The reconcile timer and the
+    struct BackpackAccountState
+    {
+        std::unordered_set<uint32> unlocked;
+        uint32 users = 0;
+    };
+
+    // Unlocks and choices change under the map's exclusive lock. The reconcile timer and the
     // dirty flag are touched by map update threads under the shared lock, so they're atomic.
     struct BackpackPlayerState
     {
-        std::unordered_set<uint32> unlocked;
+        uint32 accountId = 0;
         uint32 chosen = 0;
         std::atomic<uint32> timer{ 0 };
         std::atomic<bool> dirty{ true };
     };
 
     std::unordered_map<ObjectGuid, std::unique_ptr<BackpackPlayerState>> playerStates;
+    std::unordered_map<uint32, BackpackAccountState> accountStates;
     std::shared_mutex playerStatesMutex;
 }
 
@@ -81,6 +89,16 @@ void Transmog::LoadBackpacks()
     backpackSpells.clear();
     if (!BackpacksEnable)
         return;
+
+    if (!CharacterDatabase.Query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() "
+        "AND table_name = 'mod_transmog_plus_backpack_account_unlocks'"))
+    {
+        LOG_ERROR("module", "mod-transmog-plus: import mod_transmog_plus_2026_10_08_backpacks.sql into characters "
+            "to migrate account unlocks. Backpacks disabled until restart.");
+        BackpacksEnable = false;
+        return;
+    }
 
     QueryResult result = WorldDatabase.Query(
         "SELECT b.Id, b.Name, b.SpellId, b.UnlockPhase, b.UnlockItem, b.Model, f.RaceId, f.GenderId "
@@ -137,34 +155,50 @@ void Transmog::LoadPlayerBackpacks(Player const* player)
 {
     ObjectGuid guid = player->GetGUID();
     auto state = std::make_unique<BackpackPlayerState>();
-    if (QueryResult result = CharacterDatabase.Query("SELECT BackpackId FROM mod_transmog_plus_backpack_unlocks WHERE Owner = {}", guid.GetCounter()))
-    {
-        do
-            state->unlocked.insert(result->Fetch()[0].Get<uint32>());
-        while (result->NextRow());
-    }
+    state->accountId = player->GetSession()->GetAccountId();
+    QueryResult unlocks = CharacterDatabase.Query(
+        "SELECT BackpackId FROM mod_transmog_plus_backpack_account_unlocks WHERE AccountId = {}", state->accountId);
     if (QueryResult result = CharacterDatabase.Query("SELECT BackpackId FROM mod_transmog_plus_backpack_choice WHERE Owner = {}", guid.GetCounter()))
         state->chosen = result->Fetch()[0].Get<uint32>();
 
+    std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
+    BackpackAccountState& account = accountStates[state->accountId];
+    if (!playerStates.contains(guid))
+        ++account.users;
+
+    if (unlocks)
+    {
+        do
+            account.unlocked.insert(unlocks->Fetch()[0].Get<uint32>());
+        while (unlocks->NextRow());
+    }
+
     BackpackEntry const* chosen = GetBackpack(state->chosen);
-    if (!chosen || !chosen->MatchesPlayer(player) || !state->unlocked.contains(state->chosen))
+    if (!chosen || !chosen->MatchesPlayer(player) || !account.unlocked.contains(state->chosen))
         state->chosen = 0;
 
-    std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
     playerStates[guid] = std::move(state);
 }
 
 void Transmog::UnloadPlayerBackpacks(ObjectGuid guid)
 {
     std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
-    playerStates.erase(guid);
+    auto it = playerStates.find(guid);
+    if (it == playerStates.end())
+        return;
+
+    auto account = accountStates.find(it->second->accountId);
+    if (account != accountStates.end() && !--account->second.users)
+        accountStates.erase(account);
+
+    playerStates.erase(it);
 }
 
 bool Transmog::IsBackpackUnlocked(ObjectGuid guid, uint32 id) const
 {
     std::shared_lock<std::shared_mutex> lock(playerStatesMutex);
     auto it = playerStates.find(guid);
-    return it != playerStates.end() && it->second->unlocked.contains(id);
+    return it != playerStates.end() && accountStates.at(it->second->accountId).unlocked.contains(id);
 }
 
 Transmog::BackpackEntry const* Transmog::GetChosenBackpack(Player const* player) const
@@ -184,20 +218,21 @@ bool Transmog::UnlockBackpack(Player* player, uint32 id, bool announce, Characte
     if (!entry || !entry->MatchesPlayer(player))
         return false;
 
-    ObjectGuid guid = player->GetGUID();
+    uint32 const accountId = player->GetSession()->GetAccountId();
     {
         std::unique_lock<std::shared_mutex> lock(playerStatesMutex);
-        auto it = playerStates.find(guid);
-        if (it == playerStates.end() || !it->second->unlocked.insert(id).second)
+        auto it = playerStates.find(player->GetGUID());
+        if (it == playerStates.end() || it->second->accountId != accountId ||
+            !accountStates.at(accountId).unlocked.insert(id).second)
             return false;
     }
 
     if (trans)
-        trans->Append("INSERT IGNORE INTO mod_transmog_plus_backpack_unlocks (Owner, BackpackId) VALUES ({}, {})",
-            guid.GetCounter(), id);
+        trans->Append("INSERT INTO mod_transmog_plus_backpack_account_unlocks (AccountId, BackpackId) VALUES ({}, {})",
+            accountId, id);
     else
-        CharacterDatabase.Execute("REPLACE INTO mod_transmog_plus_backpack_unlocks (Owner, BackpackId) VALUES ({}, {})",
-            guid.GetCounter(), id);
+        CharacterDatabase.Execute("INSERT IGNORE INTO mod_transmog_plus_backpack_account_unlocks "
+            "(AccountId, BackpackId) VALUES ({}, {})", accountId, id);
 
     if (announce)
     {
@@ -383,6 +418,10 @@ void Transmog::SendBackpackIntroMail(Player* player)
     if (!BackpackMailEnable || !BackpackMailItem)
         return;
 
+    if (BackpackEntry const* entry = GetBackpackByItem(BackpackMailItem))
+        if (IsBackpackUnlocked(player->GetGUID(), entry->id))
+            return;
+
     ObjectGuid::LowType low = player->GetGUID().GetCounter();
     if (CharacterDatabase.Query("SELECT 1 FROM mod_transmog_plus_backpack_mail WHERE Owner = {}", low))
         return;
@@ -540,8 +579,111 @@ public:
     }
 };
 
+namespace
+{
+    // WotLK sends 23 equipment records. The last two bag slots have no visible enchant.
+    // AwesomeWotlk resolves the catalog ID in the client patch, independent of the model path.
+    constexpr uint32 BackpackTag = 0x544D0000;
+
+    bool AddSelectionBackpacks(WorldPacket& data, uint32 account)
+    {
+        QueryResult rows = CharacterDatabase.Query(
+            "SELECT b.Owner, b.BackpackId FROM characters c "
+            "JOIN mod_transmog_plus_backpack_choice b ON b.Owner = c.guid "
+            "JOIN mod_transmog_plus_backpack_account_unlocks u ON u.AccountId = c.account "
+            "AND u.BackpackId = b.BackpackId WHERE c.account = {}", account);
+        if (!rows)
+            return false;
+
+        std::unordered_map<uint32, uint32> choices;
+        do
+        {
+            Field* row = rows->Fetch();
+            choices.emplace(row[0].Get<uint32>(), row[1].Get<uint32>());
+        } while (rows->NextRow());
+
+        // After the name: appearance and level, zone/map/XYZ/guild, flags, first login, pet.
+        constexpr size_t Header = 9 + 6 * 4 + 2 * 4 + 1 + 3 * 4;
+        constexpr size_t Slot = 4 + 1 + 4;
+        constexpr size_t Gear = INVENTORY_SLOT_BAG_END * Slot;
+        bool changed = false;
+        size_t pos = 1;
+        for (uint8 i = 0; i < data[0]; ++i)
+        {
+            if (data.size() - pos < sizeof(uint64) + 1)
+                return false;
+
+            uint32 const guid = data.read<uint32>(pos);
+            pos += sizeof(uint64);
+            auto nameEnd = static_cast<uint8 const*>(std::memchr(data.contents() + pos, 0, data.size() - pos));
+            if (!nameEnd)
+                return false;
+
+            pos = nameEnd - data.contents() + 1;
+            if (data.size() - pos < Header + Gear)
+                return false;
+
+            uint8 const race = data[pos];
+            uint8 const gender = data[pos + 2];
+            size_t const gear = pos + Header;
+            pos = gear + Gear;
+            auto choice = choices.find(guid);
+            if (choice == choices.end())
+                continue;
+
+            auto const* entry = sTransmog->GetBackpack(choice->second);
+            if (!entry || (entry->RaceId != RACE_NONE && entry->RaceId != race) ||
+                (entry->GenderId != GENDER_NONE && entry->GenderId != gender))
+                continue;
+
+            size_t const tagOffset = pos - 2 * Slot + 5;
+            size_t const modelOffset = pos - Slot + 5;
+            if (entry->model.empty() || data.read<uint32>(tagOffset) || data.read<uint32>(modelOffset))
+                continue;
+
+            data.put<uint32>(tagOffset, BackpackTag);
+            data.put<uint32>(modelOffset, entry->id);
+            if (sTransmog->BackpacksHideCloak)
+            {
+                size_t const back = gear + EQUIPMENT_SLOT_BACK * Slot;
+                data.put<uint32>(back, 0);
+                data.put<uint8>(back + 4, 0);
+                data.put<uint32>(back + 5, 0);
+            }
+            changed = true;
+        }
+        return changed && pos == data.size();
+    }
+}
+
+class TransmogBackpackSelectionScript : public ServerScript
+{
+public:
+    TransmogBackpackSelectionScript()
+        : ServerScript("TransmogBackpackSelectionScript", { SERVERHOOK_CAN_PACKET_SEND }) { }
+
+    bool CanPacketSend(WorldSession* session, WorldPacket const& packet) override
+    {
+        static thread_local bool sendingReplacement = false;
+        if (packet.GetOpcode() != SMSG_CHAR_ENUM || sendingReplacement || !session || !sTransmog->Enable ||
+            !sTransmog->BackpacksEnable || !packet.size() || !packet[0])
+            return true;
+
+        WorldPacket replacement(packet);
+        if (!AddSelectionBackpacks(replacement, session->GetAccountId()))
+            return true;
+
+        // SendPacket runs this hook again. Only suppress the original after sending its copy.
+        sendingReplacement = true;
+        session->SendPacket(&replacement);
+        sendingReplacement = false;
+        return false;
+    }
+};
+
 void AddSC_TransmogBackpacks()
 {
+    new TransmogBackpackSelectionScript();
     new TransmogBackpackPlayerScript();
     new TransmogBackpackUnitScript();
     new TransmogBackpackItemScript();

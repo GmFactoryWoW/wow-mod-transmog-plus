@@ -48,9 +48,9 @@ it collects appearances the retail way (see below) and ships a migration from mo
   Each non-default look costs the flat cosmetic rate (`Transmog.CosmeticPriceCopper`). Going back to the
   default look or removing a backpack is free.
 - Backpacks: Blizzard's newer backpack cloaks, worn on the character's back from the Backpacks
-  tab. Each character gets a letter with the Halfhill Farmer's Backpack (a chicken on a wicker
-  pack) and unlocks one more backpack per individual progression phase cleared (Molten Core
-  through Naxxramas). A worn backpack hides the cloak, and comes off in shapeshift forms. It
+  tab. Purchases, the introduction letter's backpack and progression rewards are shared across
+  the account. Each character chooses its own compatible appearance. A worn backpack hides
+  the cloak, and comes off in shapeshift forms. It
   needs the realm's client patch, which carries the models and spells 90170-90178 (built with
   [wow-mod-visible-bags](https://github.com/buildthehomelab/wow-mod-visible-bags)); the list
   is the world table `mod_transmog_plus_backpacks` (`Transmog.Backpacks.*`).
@@ -189,7 +189,12 @@ Pour vendre le déblocage des formes, totems, démons et sacs à dos, activez
 `Transmog.CosmeticUnlockCurrency.Enable` et renseignez `ItemID` et `Quantity` sous le même préfixe
 dans la configuration du serveur. Sur une installation existante, réimportez le
 [SQL des personnages pour les formes](data/sql/characters/mod_transmog_plus_2026_10_08_forms.sql)
-dans la base personnages pour créer la table des achats. Le déblocage est permanent par personnage.
+dans la base personnages pour créer la table des achats de formes, totems et démons, propres à chaque personnage.
+
+Pour les sacs à dos, réimportez le [SQL des sacs à dos](data/sql/characters/mod_transmog_plus_2026_10_08_backpacks.sql)
+dans la base personnages avant de redémarrer le serveur. Il regroupe les anciens déblocages par compte.
+Les achats, les récompenses de progression et les apparences obtenues par objet sont partagés.
+Chaque personnage conserve son choix et les restrictions de race et de sexe restent applicables.
 
 ## Migrating from mod-transmog
 

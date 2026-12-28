@@ -33,6 +33,8 @@ function Transmog:CacheOutfitsItems()
     end
 end
 
+local cacheTooltip
+
 -- Loads item data into the client cache via GameTooltip, using an item link or raw ID.
 function Transmog:cacheItem(linkOrID)
 
@@ -40,6 +42,7 @@ function Transmog:cacheItem(linkOrID)
         twfdebug("cache item call with null " .. type(linkOrID))
     end
 
+    if linkOrID == self.HIDDEN_ITEM_ID then return end
     if not linkOrID or linkOrID == 0 then
         twfdebug("cache item call with null2 " .. type(linkOrID))
         return
@@ -63,6 +66,12 @@ function Transmog:cacheItem(linkOrID)
         end
     end
 
-    GameTooltip:SetHyperlink(linkOrID)
+    -- Never replace the item currently under the cursor while warming the cache.
+    if not cacheTooltip then
+        cacheTooltip = CreateFrame("GameTooltip", "TransmogItemCacheTooltip", UIParent, "GameTooltipTemplate")
+    end
+    cacheTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+    cacheTooltip:SetHyperlink(linkOrID)
+    cacheTooltip:Hide()
 
 end

@@ -1,47 +1,13 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
 local TransmogFrame_Find = string.find
-local TransmogFrame_ToNumber = tonumber
 
 -- Updates the UI to reflect current transmog status from the server.
 function Transmog:transmogStatus()
 	twfdebug("TransmogStatus")
 
-    for InventorySlotId, itemID in pairs(self.transmogStatusFromServer) do
-		if itemID ~= 0 then
-
-			if itemID == Transmog.HIDDEN_ITEM_ID then
-				if GetInventoryItemLink('player', InventorySlotId) then
-					local _, _, eqItemLink = TransmogFrame_Find(GetInventoryItemLink('player', InventorySlotId), "(item:%d+:%d+:%d+:%d+)");
-					local eName = GetItemInfo(eqItemLink)
-					-- The worn item can be missing from the client cache (nil name).
-					if eName then
-						self.equippedTransmogs[eName] = L["(Hidden)"]
-					else
-						self:cacheItem(eqItemLink)
-					end
-				end
-			else
-
-				local TransmogItemName = GetItemInfo(itemID)
-
-				if TransmogItemName then
-					if GetInventoryItemLink('player', InventorySlotId) then
-						local _, _, eqItemLink = TransmogFrame_Find(GetInventoryItemLink('player', InventorySlotId), "(item:%d+:%d+:%d+:%d+)");
-						local eName = GetItemInfo(eqItemLink)
-						if eName then
-							self.equippedTransmogs[eName] = TransmogItemName
-						else
-							self:cacheItem(eqItemLink)
-						end
-					end
-				else
-					twfdebug("Slot: "..InventorySlotId.. " itemID: " .. itemID)
-					self:cacheItem(itemID)
-				end
-			end
-        end
-    end
+    self:RefreshAppearanceTooltips()
+    self:RefreshAppearanceBorders()
 
     -- add paperdoll textures
     for slotName, InventorySlotId in pairs(self.inventorySlots) do
@@ -74,7 +40,7 @@ function Transmog:transmogStatus()
         if GetInventoryItemLink('player', InventorySlotId) then
 
             local _, _, eqItemLink = TransmogFrame_Find(GetInventoryItemLink('player', InventorySlotId), "(item:%d+:%d+:%d+:%d+)");
-            local itemName, _, _, _, _, _, _, _, _, tex = GetItemInfo(eqItemLink)
+            local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(eqItemLink)
 
             self.equippedItems[InventorySlotId] = self:IDFromLink(eqItemLink)
 
@@ -96,9 +62,8 @@ function Transmog:transmogStatus()
                 if self.transmogStatusFromServer[InventorySlotId] and self.transmogStatusFromServer[InventorySlotId] ~= 0 then
                     getglobal(frame:GetName() .. 'BorderHi'):Show()
 
+                    AddButtonOnEnterTooltipFashion(frame, InventorySlotId, true)
                     if self.transmogStatusFromServer[InventorySlotId] == Transmog.HIDDEN_ITEM_ID then
-                        AddButtonOnEnterTooltipFashion(frame, eqItemLink, L["(Hidden)"], true)
-
                         local emptyTexture = string.lower(TransmogFrame_Explode(slotName, 'Slot')[1])
                         if emptyTexture == 'wrist' then
                             emptyTexture = emptyTexture .. 's'
@@ -108,8 +73,6 @@ function Transmog:transmogStatus()
                         end
                         getglobal(frame:GetName() .. 'ItemIcon'):SetTexture('Interface\\Paperdoll\\ui-paperdoll-slot-' .. emptyTexture)
                     else
-                        AddButtonOnEnterTooltipFashion(frame, eqItemLink, self.equippedTransmogs[itemName], true)
-
                         local _, _, _, _, _, _, _, _, _, TransmogTex = GetItemInfo(self.transmogStatusFromServer[InventorySlotId])
 
                         getglobal(frame:GetName() .. 'ItemIcon'):SetTexture(TransmogTex)
@@ -118,7 +81,7 @@ function Transmog:transmogStatus()
                     getglobal(frame:GetName() .. 'Revert'):Show()
                 else
                     getglobal(frame:GetName() .. 'BorderHi'):Hide()
-                    AddButtonOnEnterTooltipFashion(frame, eqItemLink)
+                    AddButtonOnEnterTooltipFashion(frame, InventorySlotId)
                     getglobal(frame:GetName() .. 'ItemIcon'):SetTexture(tex)
                 end
             end

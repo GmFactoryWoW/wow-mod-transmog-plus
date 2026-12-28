@@ -1,9 +1,5 @@
 local Transmog = _G.Transmog
 local L = Transmog.L
-local TransmogFrame_Find = string.find
-local TransmogFrame_ToNumber = tonumber
-local EquipTransmogTooltip = CreateFrame("Frame", "EquipTransmogTooltip", GameTooltip)
-
 -- Shows a text-only tooltip when hovering over a frame.
 function AddButtonOnEnterTextTooltip(frame, text, ext, error, anchor, x, y)
     local function showTooltip(self)
@@ -35,111 +31,96 @@ function AddButtonOnEnterTextTooltip(frame, text, ext, error, anchor, x, y)
     return showTooltip
 end
 
--- Shows an item tooltip with optional transmog status text on hover.
-function AddButtonOnEnterTooltipFashion(frame, itemLink, TransmogText, revert)
+-- Appearance overrides belong to player slots, even when both weapons have the same item link.
+local active = {}
+local function clearAppearance(tooltip)
+    active[tooltip] = nil
+end
 
-    if TransmogFrame_Find(itemLink, "|", 1, true) then
-        local ex = TransmogFrame_Explode(itemLink, "|")
-
-        if not ex[2] or not ex[3] then
-            twferror(L["Invalid item link in the tooltip."])
-            twferror(itemLink)
-            return false
-        end
-
-        frame:SetScript("OnEnter", function(self)
-            FashionTooltip:SetOwner(this, "ANCHOR_RIGHT", -(this:GetWidth() / 4) + 10, -(this:GetHeight() / 4));
-            FashionTooltip:SetHyperlink(string.sub(ex[3], 2, string.len(ex[3])));
-
-            local tLabel = getglobal(FashionTooltip:GetName() .. "TextLeft2")
-            if tLabel and TransmogText then
-                if revert then
-                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
-                        .. L["\n|cffffd200Right-Click to revert\n|cffffffff"] .. tLabel:GetText())
-                else
-                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
-                        .. '\n|cffffffff' .. tLabel:GetText())
-                end
-            end
-
-            FashionTooltip:AddLine("");
-            FashionTooltip:Show();
-
-        end)
-    else
-        frame:SetScript("OnEnter", function(self)
-            FashionTooltip:SetOwner(this, "ANCHOR_RIGHT", -(this:GetWidth() / 4) + 10, -(this:GetHeight() / 4));
-            FashionTooltip:SetHyperlink(itemLink);
-            local tLabel = getglobal(FashionTooltip:GetName() .. "TextLeft2")
-            if tLabel and TransmogText then
-                if revert then
-                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
-                        .. L["\n|cffffd200Right-Click to revert\n|cffffffff"] .. tLabel:GetText())
-                else
-                    tLabel:SetText(L["|cfff471f5Transmogrified to:\n"] .. TransmogText
-                        .. '\n|cffffffff' .. tLabel:GetText())
-                end
-            end
-            FashionTooltip:Show();
-        end)
+local function refreshAppearance(tooltip, state)
+    local title = _G[tooltip:GetName() .. "TextLeft1"]
+    if not title or not title:GetText() then return end
+    local id = Transmog.transmogStatusFromServer[state.slot]
+    local name
+    if id == Transmog.HIDDEN_ITEM_ID then
+        name = L["(Hidden)"]
+    elseif id and id ~= 0 then
+        name = GetItemInfo(id)
     end
-    frame:SetScript("OnLeave", function(self)
-        FashionTooltip:Hide();
+    local current = title:GetText()
+    if current ~= state.rendered then state.title = current end
+    local text = state.title
+    if name then
+        text = text .. "\n|cfff471f5" .. string.format(L["Transmogrified to: %s"], name) .. "|r"
+        if state.revert then
+            text = text .. "\n|cffffd200" .. L["Right-Click to revert"] .. "|r"
+        end
+    end
+    state.rendered = text
+    if current ~= text then
+        title:SetText(text)
+        tooltip:Show()
+    end
+    state.waiting = id and id ~= 0 and not name
+end
+
+function Transmog:RefreshAppearanceTooltips()
+    for tooltip, state in pairs(active) do
+        refreshAppearance(tooltip, state)
+    end
+end
+
+local function showAppearance(tooltip, unit, slot, revert)
+    if not unit or not slot or not UnitIsUnit(unit, "player") or not GetInventoryItemLink(unit, slot) then return end
+    local title = _G[tooltip:GetName() .. "TextLeft1"]
+    if not title or not title:GetText() then return end
+    local state = active[tooltip]
+    if not state or state.slot ~= slot then
+        state = { slot = slot, title = title:GetText(), revert = revert, elapsed = 0 }
+        active[tooltip] = state
+    end
+    refreshAppearance(tooltip, state)
+end
+
+local function watchTooltip(tooltip)
+    tooltip:HookScript("OnTooltipCleared", clearAppearance)
+    tooltip:HookScript("OnHide", clearAppearance)
+    tooltip:HookScript("OnUpdate", function(self, elapsed)
+        local state = active[self]
+        if not state or not state.waiting then return end
+        state.elapsed = state.elapsed + elapsed
+        if state.elapsed >= 0.2 then
+            state.elapsed = 0
+            refreshAppearance(self, state)
+        end
     end)
 end
 
-local characterPaperDollFrames = {
-    CharacterHeadSlot,
-    CharacterShoulderSlot,
-    CharacterBackSlot,
-    CharacterChestSlot,
-    CharacterShirtSlot,
-    CharacterTabardSlot,
-    CharacterWristSlot,
-    CharacterHandsSlot,
-    CharacterWaistSlot,
-    CharacterLegsSlot,
-    CharacterFeetSlot,
-    CharacterMainHandSlot,
-    CharacterSecondaryHandSlot,
-    CharacterRangedSlot,
-}
-
-EquipTransmogTooltip:SetScript("OnShow", function()
-    if GameTooltip.itemLink then
-
-        if not PaperDollFrame:IsVisible() then
-            return
-        end
-
-        local _, _, itemLink = TransmogFrame_Find(GameTooltip.itemLink, "(item:%d+:%d+:%d+:%d+)");
-
-        if not itemLink then
-            return
-        end
-
-        for _, frame in ipairs(characterPaperDollFrames) do
-            if GameTooltip:IsOwned(frame) == 1 then
-
-                local itemName = GetItemInfo(itemLink)
-
-                if Transmog.equippedTransmogs[itemName] then
-
-                    local tLabel = getglobal(GameTooltip:GetName() .. "TextLeft2")
-
-                    if tLabel then
-                    end
-
-                    GameTooltip:Show()
-                end
-
-            end
-
-        end
-
+for _, name in ipairs({ "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ShoppingTooltip3",
+    "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2", "ItemRefShoppingTooltip3" }) do
+    local tooltip = _G[name]
+    if tooltip then
+        watchTooltip(tooltip)
+        hooksecurefunc(tooltip, "SetInventoryItem", function(self, unit, slot)
+            showAppearance(self, unit, slot)
+        end)
     end
-end)
+end
 
-EquipTransmogTooltip:SetScript("OnHide", function()
-    GameTooltip.itemLink = nil
-end)
+-- FashionTooltip is created by transmog.xml after this file has loaded.
+local watchingFashion
+function AddButtonOnEnterTooltipFashion(frame, slot, revert)
+    frame:SetScript("OnEnter", function(self)
+        if not watchingFashion then
+            watchTooltip(FashionTooltip)
+            watchingFashion = true
+        end
+        FashionTooltip:SetOwner(self, "ANCHOR_RIGHT", -(self:GetWidth() / 4) + 10, -(self:GetHeight() / 4))
+        FashionTooltip:SetInventoryItem("player", slot)
+        showAppearance(FashionTooltip, "player", slot, revert)
+        FashionTooltip:Show()
+    end)
+    frame:SetScript("OnLeave", function()
+        FashionTooltip:Hide()
+    end)
+end
