@@ -448,10 +448,11 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
 
             local model = getglobal('TransmogLook' .. itemIndex .. 'ItemModel')
 
-            -- Missing looks usually aren't in the client cache yet, and TryOn needs them there.
-            if item.id ~= Transmog.HIDDEN_ITEM_ID and item.missing and not GetItemInfo(item.id) then
+            -- TryOn needs the look in the client cache. Missing looks usually aren't there yet, and
+            -- collected ones may still be waiting in the background queue: this page goes first.
+            if item.id ~= Transmog.HIDDEN_ITEM_ID and not GetItemInfo(item.id) then
                 self:cacheItem(item.id)
-                uncached = true
+                uncached = uncached or item.missing
             end
             self:DressItemTile(model, item)
             self:RedressTileLater(model, function()

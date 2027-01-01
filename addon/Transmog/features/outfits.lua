@@ -17,7 +17,7 @@ function OutfitsDropDown_Initialize()
         for slot, itemID in pairs(data) do
             if itemID == 0 then
             else
-				Transmog:cacheItem(itemID)
+				Transmog:QueueItem(itemID)
                 local n, _, quality, _, _, _, _, _, equip_slot = GetItemInfo(itemID)
 
                 if quality == nil then quality = 0 end

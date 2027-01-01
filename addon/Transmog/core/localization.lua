@@ -9,7 +9,7 @@ local defaults = {
     "to change and enjoy your new stylish look.",
   OpeningAppearances = "Opening your appearances...\n\n|cff9d9d9dIf nothing opens, this realm only " ..
     "lets you change appearances at a Transmogrifier.|r",
-  ClosedAppearances = "The transmog window is closed.\n\n|cff9d9d9dClick the Appearances tab again " ..
+  ClosedAppearances = "The transmog window is closed.\n\n|cff9d9d9dClick the Transmog tab again " ..
     "to open it.|r",
   ChooseIllusion = "Select your main hand or off hand weapon to choose its illusion.\nIllusions " ..
     "unlock when you enchant a weapon.",
@@ -698,7 +698,7 @@ local translations = GetLocale() == "frFR" and {
   ["Test"] = "Tester",
   ["The %s's own look."] = "Apparence d’origine du démon (%s).",
   ClosedAppearances = "La fenêtre de transmogrification est fermée.\n\n|cff9d9d9dCliquez à nouveau " ..
-    "sur l’onglet Apparences pour l’ouvrir.|r",
+    "sur l’onglet Transmogrification pour l’ouvrir.|r",
   ["There is no equipped item in this slot"] = "Aucun objet équipé à cet emplacement",
   ["Thrown"] = "Armes de jet",
   ["Tier 1"] = "Palier 1",

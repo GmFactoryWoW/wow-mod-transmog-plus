@@ -1,4 +1,4 @@
--- The Journal's Appearances tab. With the Journal addon (mod-forever-journal) installed, the
+-- The Journal's Transmog tab. With the Journal addon (mod-forever-journal) installed, the
 -- transmog window opens inside the Journal's window as one of its tabs, through the same
 -- "open anywhere" request /transmog uses (Transmog.OpenAnywhere on the server). Leaving the tab
 -- or closing the Journal puts the window back where it was, so the NPC and /transmog work as before.
@@ -72,9 +72,17 @@ local function undock()
     TransmogFrame:RegisterForDrag("LeftButton")
 end
 
+-- Whether the server's answer to the tab still has a tab to open the window in: without one, left before
+-- the answer came, the window would come up by itself. The answers come in the order they were asked.
+function Transmog.JournalWants()
+    if (Transmog.journalAsked or 0) == 0 then return true end -- /transmog asked
+    Transmog.journalAsked = Transmog.journalAsked - 1
+    return docked
+end
+
 local tab = {
     key = "appearances",
-    name = L["Appearances"],
+    name = L["Transmog"],
     order = 70,
     icon = "Interface\\Icons\\INV_Chest_Cloth_17",
     build = function (panel)
@@ -93,6 +101,7 @@ local tab = {
             status:SetText("")
         else
             status:SetText(L.OpeningAppearances)
+            Transmog.journalAsked = (Transmog.journalAsked or 0) + 1
             SendAddonMessage(Transmog.prefix, "RequestPortable", "WHISPER", UnitName("player"))
         end
     end,

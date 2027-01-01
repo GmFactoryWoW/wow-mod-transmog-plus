@@ -28,14 +28,80 @@ end
 function Transmog:CacheOutfitsItems()
     for _, data in pairs(transmogOutfits) do
         for _, itemId in pairs(data) do
-            self:cacheItem(itemId)
+            self:QueueItem(itemId)
         end
     end
 end
 
-local cacheTooltip
+-- Lookups go through a tooltip of our own: every addon that hooks GameTooltip took each one for a
+-- hover, and several ask the server something for every item hovered.
+local queryTooltip
+-- When each item was last asked for: the grid redraws while answers come in.
+local askedAt = {}
+local ASK_AGAIN = 10
 
--- Loads item data into the client cache via GameTooltip, using an item link or raw ID.
+local function askServer(item)
+    local now = GetTime()
+    if askedAt[item] and now - askedAt[item] < ASK_AGAIN then
+        return
+    end
+    askedAt[item] = now
+    if not queryTooltip then
+        queryTooltip = CreateFrame("GameTooltip", "TransmogItemQueryTooltip", nil, "GameTooltipTemplate")
+    end
+    queryTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    queryTooltip:SetHyperlink(item)
+    queryTooltip:Hide()
+end
+
+-- Long lists (every collected look, saved outfits) are looked up a few items at a time. All at once,
+-- a large collection overran the server's limit of 2000 waiting packets, which closes the connection.
+local QUEUE_BATCH = 5
+local QUEUE_INTERVAL = 0.1
+
+local queue, queued, queueHead, queueTail = {}, {}, 1, 0
+local queueFrame = CreateFrame("Frame")
+queueFrame:Hide()
+queueFrame.wait = 0
+
+queueFrame:SetScript("OnUpdate", function(self, elapsed)
+    self.wait = self.wait - elapsed
+    if self.wait > 0 then
+        return
+    end
+    self.wait = QUEUE_INTERVAL
+
+    local sent = 0
+    while queue[queueHead] and sent < QUEUE_BATCH do
+        local itemID = queue[queueHead]
+        queue[queueHead] = nil
+        queueHead = queueHead + 1
+        queued[itemID] = nil
+        if not GetItemInfo(itemID) then
+            Transmog:cacheItem(itemID)
+            sent = sent + 1
+        end
+    end
+
+    if not queue[queueHead] then
+        queue, queueHead, queueTail = {}, 1, 0
+        self:Hide()
+    end
+end)
+
+-- Looks an item up in the background. What is on screen uses cacheItem, which asks at once.
+function Transmog:QueueItem(itemID)
+    itemID = TransmogFrame_ToNumber(itemID)
+    if not itemID or itemID == 0 or itemID == self.HIDDEN_ITEM_ID or queued[itemID] or GetItemInfo(itemID) then
+        return
+    end
+    queued[itemID] = true
+    queueTail = queueTail + 1
+    queue[queueTail] = itemID
+    queueFrame:Show()
+end
+
+-- Loads item data into the client cache, using an item link or raw ID.
 function Transmog:cacheItem(linkOrID)
 
     if not linkOrID then
@@ -66,12 +132,6 @@ function Transmog:cacheItem(linkOrID)
         end
     end
 
-    -- Never replace the item currently under the cursor while warming the cache.
-    if not cacheTooltip then
-        cacheTooltip = CreateFrame("GameTooltip", "TransmogItemCacheTooltip", UIParent, "GameTooltipTemplate")
-    end
-    cacheTooltip:SetOwner(UIParent, "ANCHOR_NONE")
-    cacheTooltip:SetHyperlink(linkOrID)
-    cacheTooltip:Hide()
+    askServer(linkOrID)
 
 end

@@ -10,6 +10,7 @@ function Transmog_Toggle()
     if TransmogFrame:IsVisible() then
         TransmogFrame:Hide()
     else
+        Transmog.journalAsked = nil -- ui/journal_tab.lua: the window is wanted, in the Journal or not
         SendAddonMessage(Transmog.prefix, "RequestPortable", "WHISPER", UnitName("player"))
     end
 end

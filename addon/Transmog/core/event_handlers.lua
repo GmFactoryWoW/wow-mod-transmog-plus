@@ -85,7 +85,7 @@ Transmog:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 					-- Server allowed /transmog to open the UI away from an NPC.
 					if Transmog.delayedLoad:IsVisible() then
 						twfprint(L["Transmog is still loading, try again in a few seconds."])
-					else
+					elseif not Transmog.JournalWants or Transmog.JournalWants() then
 						SetPortraitTexture(TransmogFramePortrait, "player")
 						TransmogFrame:Show()
 					end
@@ -147,7 +147,7 @@ Transmog:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
 									end
 								end
 								if not continues and table.getn(group) > 0 then
-									Transmog:cacheItem(group[1])
+									Transmog:QueueItem(group[1])
 									table.insert(groups, group)
 								end
 							end

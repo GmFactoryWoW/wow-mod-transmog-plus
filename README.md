@@ -1,10 +1,10 @@
-# Transmog Plus 1.15.9
+# Transmog Plus 1.15.11
 
 <div align="center">
   
 ![Interface Version](https://img.shields.io/badge/Interface-30300-blue)
 ![WoW Version](https://img.shields.io/badge/WoW-3.3.5a-orange)
-[![Version](https://img.shields.io/badge/Version-1.15.9-green)](https://github.com/EvilTactician/wow-mod-transmog-plus)
+[![Version](https://img.shields.io/badge/Version-1.15.11-green)](https://github.com/EvilTactician/wow-mod-transmog-plus)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -94,7 +94,7 @@ it collects appearances the retail way (see below) and ships a migration from mo
   anywhere, no NPC needed (switch off with `Transmog.OpenAnywhere = 0`). `/transmog anchor`
   moves the new-appearance alert.
 - With the [Journal](https://github.com/EvilTactician/wow-mod-forever-journal) addon installed,
-  the transmog window is also the Journal's **Appearances** tab, beside its dungeons, mounts and
+  the transmog window is also the Journal's **Transmog** tab, beside its dungeons, mounts and
   pets. It opens there the way `/transmog` does, so it needs `Transmog.OpenAnywhere = 1`; with it
   off the tab says to visit a Transmogrifier.
 - The transmog window uses its original frame, portrait, tabs, and appearance tiles.

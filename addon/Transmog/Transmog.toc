@@ -1,9 +1,9 @@
 ## Interface: 30300
 ## Title: Transmog
 ## Title-frFR: Transmogrification
-## Version: 1.15.9
-## Notes: Transmog UI, ported from CMaNGOS to AzerothCore mod-transmog-plus. With the Journal addon it is also the Journal's Appearances tab.
-## Notes-frFR: Interface de transmogrification pour AzerothCore. Avec Journal, elle ajoute un onglet Apparences.
+## Version: 1.15.11
+## Notes: Transmog UI, ported from CMaNGOS to AzerothCore mod-transmog-plus. With the Journal addon it is also the Journal's Transmog tab.
+## Notes-frFR: Interface de transmogrification pour AzerothCore. Avec Journal, elle ajoute un onglet Transmogrification.
 ## OptionalDeps: Journal
 ## SavedVariables: transmogSetBonusTiers
 ## SavedVariablesPerCharacter: transmogOutfits, transmogOutfitsSynced
